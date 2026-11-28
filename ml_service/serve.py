@@ -1,0 +1,89 @@
+"""Container entry point: uvicorn, with a self-issued certificate when ML_TLS_DIR is set.
+
+The private key is created at every start and stays in this container's temporary
+directory. Only the certificate goes to ML_TLS_DIR, a volume the Backend reads.
+"""
+
+import os
+import ssl
+import sys
+import tempfile
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import uvicorn
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
+
+HOST_NAME = "ml"  # the ECS link alias the Backend verifies
+PORT = 8001
+CA_NAME = "ca.crt"
+
+
+def write_tls_pair(ca_dir, key_dir):
+    """Write ca_dir/ca.crt and a private key_dir/server.key; return both paths."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, HOST_NAME)])
+    now = datetime.now(timezone.utc)
+    # shortcut: renewed only by a restart; add timed renewal if a task can outlive 825 days.
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(minutes=5))
+        .not_valid_after(now + timedelta(days=825))
+        # "localhost" serves only the container's own health check.
+        .add_extension(
+            x509.SubjectAlternativeName([x509.DNSName(HOST_NAME), x509.DNSName("localhost")]),
+            critical=False,
+        )
+        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+        .sign(key, hashes.SHA256())
+    )
+    key_path = Path(key_dir) / "server.key"
+    descriptor = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "wb") as key_file:
+        key_file.write(
+            key.private_bytes(
+                serialization.Encoding.PEM,
+                serialization.PrivateFormat.PKCS8,
+                serialization.NoEncryption(),
+            )
+        )
+    cert_path = Path(ca_dir) / CA_NAME
+    pending = cert_path.with_suffix(".tmp")
+    pending.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))
+    os.replace(pending, cert_path)  # the Backend never sees a partial file
+    return cert_path, key_path
+
+
+def check(tls_dir, port=PORT):
+    """Raise unless /health/live answers; with TLS the certificate is verified."""
+    if tls_dir:
+        context = ssl.create_default_context(cafile=str(Path(tls_dir) / CA_NAME))
+        url = f"https://localhost:{port}/health/live"
+    else:
+        context, url = None, f"http://127.0.0.1:{port}/health/live"
+    with urllib.request.urlopen(url, context=context, timeout=3):
+        pass
+
+
+def main(arguments):
+    tls_dir = os.getenv("ML_TLS_DIR")
+    if arguments == ["--check"]:
+        check(tls_dir)
+        return
+    options = {}
+    if tls_dir:
+        cert_path, key_path = write_tls_pair(tls_dir, tempfile.mkdtemp())
+        options = {"ssl_certfile": str(cert_path), "ssl_keyfile": str(key_path)}
+    uvicorn.run("ml_service.app:app", host="0.0.0.0", port=PORT, **options)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

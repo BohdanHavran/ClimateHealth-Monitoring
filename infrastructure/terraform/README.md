@@ -11,14 +11,16 @@ terraform/
   output.tf
   modules/
     networking/     # VPC, три публічні та дві приватні підмережі, маршрути й SG
-    ecr/            # backend immutable repository
+    ecr/            # backend and ML immutable repositories
     frontend/       # private S3/OAC/CloudFront
     mysql/          # protected private RDS MySQL
     alb/            # conditional HTTPS API origin
     ecs-backend/    # conditional t3.small Spot / ASG / CP / task / service
 ```
 
-Кожний child містить main.tf та provider requirements; ECR має також variable.tf. AI не provisioned.
+Кожний child містить main.tf та provider requirements; ECR має також variable.tf.
+
+Задача ECS має два контейнери: `backend` (256 CPU, 1024 МіБ) і необов'язковий `ml` (256 CPU, 512 МіБ, `essential = false`, `restartPolicy`). Режим `bridge`, `links` від backend до `ml`; порт 8001 не публікується. Backend звертається до `https://ml:8001`; пару ключів ML-контейнер створює під час запуску, а backend читає лише сертифікат із тому задачі. `ECS_RESERVED_MEMORY=256`, щоб 1536 МіБ задачі помістилися на t3.small; запас пам'яті треба перевірити на стенді. Задачу ще не розгортали.
 
 [HCP variables](../../docs/HCP_TERRAFORM.md), [runbook/витрати](../../docs/terraform/VARIANT_B_REPORT.md), [reuse](../../docs/terraform/VARIANT_B_REUSE.md).
 
@@ -32,7 +34,7 @@ terraform/
 
 1. У зоні dynv6 обери два піддомени, наприклад `app.<зона>` для CloudFront і `api-origin.<зона>` для ALB. Застосунок викликає `/api/*` через CloudFront.
 2. Запроси в ACM у Стокгольмі (`eu-north-1`) публічний сертифікат для `api-origin.<зона>` з DNS-перевіркою. Додай виданий ACM перевірочний CNAME у dynv6 та збережи його для поновлення. Передай `origin_hostname` і ARN виданого сертифіката `origin_certificate_arn` у HCP.
-3. Опублікуй образ API з пакетом CA RDS для Стокгольма за шляхом `/app/infrastructure/certificates/rds-eu-north-1-bundle.crt`. Передай digest і решту змінних ECS. Запусти HCP Plan/Apply з `deploy_application=true` і `backend_desired_count=0` та перевір прив’язку ECS Capacity Provider.
+3. Опублікуй образи API (з пакетом CA RDS для Стокгольма за шляхом `/app/infrastructure/certificates/rds-eu-north-1-bundle.crt`) та ML через завдання `images` у [CI](../../docs/CI_CD_PIPELINE.md). Створи SSM-параметр `ML_SERVICE_TOKEN`. Передай обидва digest (`backend_image`, `ml_image`) і решту змінних ECS. Запусти HCP Plan/Apply з `deploy_application=true` і `backend_desired_count=0` та перевір прив’язку ECS Capacity Provider.
 4. У dynv6 додай CNAME `api-origin.<зона>` на вихід `alb_dns`. Коли запис резолвиться публічно і сертифікат має статус `Issued`, задай `backend_desired_count=1`. Цей Apply запускає задачу ECS і додає `/api/*` до CloudFront. ASG використовує тільки Spot у трьох зонах доступності. За відсутності Spot у всіх трьох API може бути недоступний.
 
 Якщо старий `aws_route53_record.origin` уже є у state, HCP Plan покаже його видалення. Перевір, що чинний DNS-маршрут замінено, перед підтвердженням Apply.

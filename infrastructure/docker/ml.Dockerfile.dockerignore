@@ -1,0 +1,11 @@
+# BuildKit reads this instead of the root .dockerignore. Only these files enter the context.
+**
+!requirements.txt
+!requirements-ml.txt
+!ml_contract.py
+!ml_service/__init__.py
+!ml_service/app.py
+!ml_service/serve.py
+!ml_pipeline/__init__.py
+!ml_pipeline/weather_forecast.py
+!models/weather_mlp_v1.npz

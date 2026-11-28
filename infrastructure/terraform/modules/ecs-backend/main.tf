@@ -29,14 +29,17 @@ variable "listener_rule_arn" {
 variable "image" {
   type = string
 }
+variable "ml_image" {
+  type = string
+}
 variable "desired_count" {
   type = number
 }
 variable "max_instances" {
   type = number
 }
-variable "repository_arn" {
-  type = string
+variable "repository_arns" {
+  type = list(string)
 }
 variable "secret_arns" {
   type = map(string)
@@ -87,7 +90,7 @@ resource "aws_iam_role_policy" "execution" {
   role = aws_iam_role.execution.id
   policy = jsonencode({ Version = "2012-10-17", Statement = [
         { Effect = "Allow", Action = "ecr:GetAuthorizationToken", Resource = "*" },
-        { Effect = "Allow", Action = ["ecr:BatchGetImage","ecr:GetDownloadUrlForLayer","ecr:BatchCheckLayerAvailability"], Resource = [var.repository_arn] },
+        { Effect = "Allow", Action = ["ecr:BatchGetImage","ecr:GetDownloadUrlForLayer","ecr:BatchCheckLayerAvailability"], Resource = var.repository_arns },
         { Effect = "Allow", Action = ["logs:CreateLogStream","logs:PutLogEvents"], Resource = "${var.log_group_arn}:*" },
         { Effect = "Allow", Action = ["ssm:GetParameters"], Resource = values(var.secret_arns) }
       ] })
@@ -103,7 +106,7 @@ resource "aws_launch_template" "host" {
   user_data = base64encode(<<-EOF
       #!/bin/bash
       mkdir -p /etc/ecs
-      printf 'ECS_CLUSTER=${aws_ecs_cluster.this.name}\nECS_RESERVED_MEMORY=512\nECS_ENABLE_AWSLOGS_EXECUTIONROLE_OVERRIDE=true\n' >> /etc/ecs/ecs.config
+      printf 'ECS_CLUSTER=${aws_ecs_cluster.this.name}\nECS_RESERVED_MEMORY=256\nECS_ENABLE_AWSLOGS_EXECUTIONROLE_OVERRIDE=true\n' >> /etc/ecs/ecs.config
     EOF
   )
 
@@ -212,21 +215,45 @@ resource "aws_ecs_task_definition" "initial" {
   requires_compatibilities = ["EC2"]
   network_mode = "bridge"
   execution_role_arn = aws_iam_role.execution.arn
+  # The ML container writes its self-issued certificate here; the private key stays in its /tmp.
+  volume {
+    name = "ml-tls"
+    docker_volume_configuration {
+      scope = "task"
+      driver = "local"
+    }
+  }
   container_definitions = jsonencode([{
         name = "backend", image = var.image, essential = true,
         memory = 1024, cpu = 256, stopTimeout = 60, readonlyRootFilesystem = true,
         portMappings = [{ containerPort = 8000, hostPort = 8080, protocol = "tcp" }],
+        links = ["ml"],
+        mountPoints = [{ sourceVolume = "ml-tls", containerPath = "/ml-tls", readOnly = true }],
         linuxParameters = { tmpfs = [{ containerPath = "/tmp", size = 128, mountOptions = ["rw","nosuid"] }] },
         command = ["gunicorn","--bind","0.0.0.0:8000","--workers","1","--threads","1","--timeout","30","--graceful-timeout","25","climat:app"],
         environment = [
           {name="DB_HOST",value=var.db_host}, {name="DB_NAME",value="climate_db"},
           {name="DATABASE_WRITES_ENABLED",value="false"}, {name="CLIMATE_ENV",value="aws"},
           {name="DB_TLS_MODE",value="verify_identity"},
-          {name="DB_TLS_CA_FILE",value="/app/infrastructure/certificates/rds-${var.region}-bundle.crt"}
+          {name="DB_TLS_CA_FILE",value="/app/infrastructure/certificates/rds-${var.region}-bundle.crt"},
+          {name="ML_SERVICE_URL",value="https://ml:8001"}, {name="ML_SERVICE_ALLOWED_HOST",value="ml"},
+          {name="ML_TLS_CA_FILE",value="/ml-tls/ca.crt"}
         ],
         secrets = [for k,v in var.secret_arns : { name=k, valueFrom=v }],
         logConfiguration = { logDriver="awslogs", options={"awslogs-group"=var.log_group_name,"awslogs-region"=var.region,"awslogs-stream-prefix"="backend"} },
         healthCheck = { command=["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live',timeout=3)"],interval=30,timeout=5,retries=3,startPeriod=60 }
+  }, {
+        # No portMappings: 8001 is reachable only through the backend link.
+        name = "ml", image = var.ml_image, essential = false,
+        restartPolicy = { enabled = true, restartAttemptPeriod = 60 },
+        memory = 512, cpu = 256, stopTimeout = 30, readonlyRootFilesystem = true,
+        mountPoints = [{ sourceVolume = "ml-tls", containerPath = "/ml-tls", readOnly = false }],
+        linuxParameters = { tmpfs = [{ containerPath = "/tmp", size = 64, mountOptions = ["rw","nosuid"] }] },
+        environment = [{name="ML_TLS_DIR",value="/ml-tls"}],
+        # Only the shared token: the ML container never receives database credentials.
+        secrets = [for k,v in var.secret_arns : { name=k, valueFrom=v } if k == "ML_SERVICE_TOKEN"],
+        logConfiguration = { logDriver="awslogs", options={"awslogs-group"=var.log_group_name,"awslogs-region"=var.region,"awslogs-stream-prefix"="ml"} },
+        healthCheck = { command=["CMD","python","-m","ml_service.serve","--check"],interval=30,timeout=5,retries=3,startPeriod=30 }
   }])
 }
 resource "aws_ecs_service" "this" {

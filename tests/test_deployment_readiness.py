@@ -108,6 +108,44 @@ class DeploymentReadinessTests(unittest.TestCase):
         self.assertFalse((base/'ai').exists())
         self.assertTrue(all('moved {' not in p.read_text() for p in root.rglob('*.tf')))
 
+    def allowlist(self, path):
+        lines = (ROOT/path).read_text(encoding='utf8').splitlines()
+        return [line[1:] for line in lines if line.startswith('!')]
+
+    def test_each_image_has_its_own_narrow_build_context(self):
+        backend = self.allowlist('.dockerignore')
+        # A re-included directory would re-include everything below it, state files too.
+        self.assertFalse([p for p in backend if p.startswith('infrastructure/') and not p.endswith('.crt')])
+        self.assertIn('**/__pycache__', (ROOT/'.dockerignore').read_text().splitlines())
+        ml = self.allowlist('infrastructure/docker/ml.Dockerfile.dockerignore')
+        self.assertTrue(all((ROOT/p).is_file() for p in ml), 'Only existing files, no directories or globs')
+        self.assertIn('models/weather_mlp_v1.npz', ml)
+        copied = [
+            source.rstrip('/')
+            for line in (ROOT/'infrastructure/docker/ml.Dockerfile').read_text().splitlines()
+            if line.startswith('COPY ') for source in line.split()[1:-1]
+        ]
+        for source in copied:
+            self.assertTrue(any(p == source or p.startswith(source + '/') for p in ml), source)
+        # Every module the service imports must be in the context.
+        for module in ['ml_contract.py', 'ml_service/app.py', 'ml_service/serve.py', 'ml_pipeline/weather_forecast.py']:
+            self.assertIn(module, ml)
+
+    def test_images_are_scanned_before_publication_from_main_only(self):
+        workflow = (ROOT/'.github/workflows/application-ci.yml').read_text(encoding='utf8')
+        job = workflow.split('\n  images:\n')[1]
+        self.assertNotIn('if: ${{ false }}', workflow)
+        self.assertIn('needs: [tests, frontend]', job)
+        self.assertIn('--exit-code 1 --severity HIGH,CRITICAL', job)
+        self.assertRegex(job, r'aquasec/trivy:[0-9.]+@sha256:[a-f0-9]{64}')
+        self.assertIn("github.ref == 'refs/heads/main' && github.event_name != 'pull_request'", job)
+        self.assertLess(job.index('--severity HIGH,CRITICAL'), job.index('docker push'))
+        self.assertLess(job.index('scripts/smoke_images.py'), job.index('docker push'))
+        for step in job.split('      - name: ')[1:]:
+            if 'configure-aws-credentials' in step or 'docker push' in step:
+                self.assertIn("if: env.PUBLISH == 'true'", step)
+        self.assertNotRegex(workflow, r'AWS_ACCESS_KEY|AWS_SECRET')
+
     def test_no_broad_alb_barrier_and_tls_copied_to_image(self):
         main = (ROOT/'infrastructure/terraform/main.tf').read_text()
         backend = (ROOT/'infrastructure/terraform/modules/ecs-backend/main.tf').read_text()

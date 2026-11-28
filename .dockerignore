@@ -6,12 +6,12 @@
 !ml_contract.py
 !climate_health/
 !climate_health/**
-!infrastructure/
-!infrastructure/certificates/
+# Name the files only: "!infrastructure/" would also re-include everything below it.
 !infrastructure/certificates/rds-us-east-1-bundle.crt
+!infrastructure/certificates/rds-eu-north-1-bundle.crt
 !templates/
 !templates/**
 !static/
 !static/**
-
-!infrastructure/certificates/rds-eu-north-1-bundle.crt
+**/__pycache__
+**/*.py[cod]
