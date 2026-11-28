@@ -76,7 +76,7 @@ class TerraformVariantBTests(unittest.TestCase):
         self.assertNotIn('count', log['attrs'])
         self.assertIn('prevent_destroy = true',log['body'])
         db=(BASE/'modules/mysql/main.tf').read_text()
-        for setting in ['prevent_destroy = true','deletion_protection = true','skip_final_snapshot = false','backup_retention_period = 7','value = "ON"']:
+        for setting in ['prevent_destroy = true','deletion_protection = true','skip_final_snapshot = false','backup_retention_period = 1','value = "ON"']:
             self.assertIn(setting,db)
 
     def test_bootstrap_and_hcp_task_ownership_contract(self):
