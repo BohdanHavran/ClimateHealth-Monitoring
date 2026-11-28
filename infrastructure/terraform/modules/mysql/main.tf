@@ -40,7 +40,8 @@ resource "aws_db_instance" "this" {
   db_subnet_group_name = aws_db_subnet_group.this.name
   parameter_group_name = aws_db_parameter_group.this.name
   vpc_security_group_ids = [var.security_group]
-  backup_retention_period = 7
+  # shortcut: AWS Free plan rejected 7 days; raise again after upgrading the account plan.
+  backup_retention_period = 1
   deletion_protection = true
   lifecycle { prevent_destroy = true }
   skip_final_snapshot = false
