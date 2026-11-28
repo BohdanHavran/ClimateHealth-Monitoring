@@ -26,6 +26,8 @@ terraform/
 
 Базовий Apply створює RDS навіть із `deploy_application=false`, тому витрати починаються вже на цьому етапі. GitHub Actions не керує ECS task definition.
 
+Автоматичні бекапи RDS зберігаються 1 день: AWS Free plan відхилив 7 днів. Після переходу на платний план строк можна збільшити.
+
 ## Запуск API через dynv6
 
 1. У зоні dynv6 обери два піддомени, наприклад `app.<зона>` для CloudFront і `api-origin.<зона>` для ALB. Застосунок викликає `/api/*` через CloudFront.
