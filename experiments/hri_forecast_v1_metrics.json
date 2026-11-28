@@ -1,0 +1,190 @@
+{
+  "created_at": "2026-11-28T15:35:55+00:00",
+  "medical_validation": false,
+  "examples": {
+    "validation": 3650,
+    "test": 10350
+  },
+  "validation": {
+    "persistence": {
+      "mae": 0.08606,
+      "rmse": 0.13852,
+      "level_accuracy": 0.7759
+    },
+    "climatology": {
+      "mae": 0.07911,
+      "rmse": 0.13171,
+      "level_accuracy": 0.8003
+    },
+    "ridge": {
+      "mae": 0.07617,
+      "rmse": 0.12679,
+      "level_accuracy": 0.8022
+    },
+    "mlp": {
+      "mae": 0.07633,
+      "rmse": 0.12671,
+      "level_accuracy": 0.806
+    },
+    "direct_mlp": {
+      "mae": 0.08522,
+      "rmse": 0.11843,
+      "level_accuracy": 0.8068
+    },
+    "direct_ridge": {
+      "mae": 0.09115,
+      "rmse": 0.13346,
+      "level_accuracy": 0.7888
+    }
+  },
+  "test": {
+    "persistence": {
+      "mae": 0.07941,
+      "rmse": 0.13098,
+      "level_accuracy": 0.8023
+    },
+    "climatology": {
+      "mae": 0.08991,
+      "rmse": 0.14297,
+      "level_accuracy": 0.7692
+    },
+    "ridge": {
+      "mae": 0.07729,
+      "rmse": 0.12584,
+      "level_accuracy": 0.8033
+    },
+    "mlp": {
+      "mae": 0.07869,
+      "rmse": 0.12759,
+      "level_accuracy": 0.7994
+    },
+    "direct_mlp": {
+      "mae": 0.08419,
+      "rmse": 0.11824,
+      "level_accuracy": 0.8159
+    },
+    "direct_ridge": {
+      "mae": 0.08631,
+      "rmse": 0.12658,
+      "level_accuracy": 0.8135
+    }
+  },
+  "test_by_season": {
+    "winter": {
+      "examples": 2400,
+      "clipped_share": 0.8,
+      "mae": {
+        "persistence": 0.03191,
+        "climatology": 0.02695,
+        "ridge": 0.02632,
+        "mlp": 0.02605,
+        "direct_mlp": 0.03649,
+        "direct_ridge": 0.04925
+      }
+    },
+    "spring": {
+      "examples": 2760,
+      "clipped_share": 0.1207,
+      "mae": {
+        "persistence": 0.09066,
+        "climatology": 0.08849,
+        "ridge": 0.08129,
+        "mlp": 0.08702,
+        "direct_mlp": 0.09951,
+        "direct_ridge": 0.0956
+      }
+    },
+    "summer": {
+      "examples": 2760,
+      "clipped_share": 0.2496,
+      "mae": {
+        "persistence": 0.08608,
+        "climatology": 0.0989,
+        "ridge": 0.08317,
+        "mlp": 0.08276,
+        "direct_mlp": 0.08499,
+        "direct_ridge": 0.08917
+      }
+    },
+    "autumn": {
+      "examples": 2430,
+      "clipped_share": 0.3086,
+      "mae": {
+        "persistence": 0.10596,
+        "climatology": 0.1435,
+        "ridge": 0.11642,
+        "mlp": 0.11661,
+        "direct_mlp": 0.113,
+        "direct_ridge": 0.10913
+      }
+    }
+  },
+  "test_clipped_share": 0.3567,
+  "interval": {
+    "nominal_level": 0.9,
+    "method": "split conformal, absolute residuals, calibration on 2023",
+    "global_quantile": 0.24162,
+    "seasonal_quantiles": {
+      "winter": 0.11185,
+      "spring": 0.25853,
+      "summer": 0.22548,
+      "autumn": 0.30627
+    },
+    "test": {
+      "global": {
+        "coverage": 0.9007,
+        "mean_width": 0.4411,
+        "by_season": {
+          "winter": {
+            "coverage": 0.9742,
+            "mean_width": 0.3703
+          },
+          "spring": {
+            "coverage": 0.8692,
+            "mean_width": 0.457
+          },
+          "summer": {
+            "coverage": 0.938,
+            "mean_width": 0.4806
+          },
+          "autumn": {
+            "coverage": 0.8214,
+            "mean_width": 0.4479
+          }
+        },
+        "by_year": {
+          "2024": 0.9112,
+          "2025": 0.9,
+          "2026": 0.8888
+        }
+      },
+      "seasonal": {
+        "coverage": 0.9079,
+        "mean_width": 0.4307,
+        "by_season": {
+          "winter": {
+            "coverage": 0.915,
+            "mean_width": 0.2237
+          },
+          "spring": {
+            "coverage": 0.8841,
+            "mean_width": 0.4864
+          },
+          "summer": {
+            "coverage": 0.9228,
+            "mean_width": 0.4491
+          },
+          "autumn": {
+            "coverage": 0.9111,
+            "mean_width": 0.551
+          }
+        },
+        "by_year": {
+          "2024": 0.915,
+          "2025": 0.9058,
+          "2026": 0.902
+        }
+      }
+    }
+  }
+}

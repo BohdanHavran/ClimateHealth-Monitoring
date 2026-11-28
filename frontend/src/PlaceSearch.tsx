@@ -19,10 +19,10 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: Place) => void }) 
     catch (e) { if (!active.signal.aborted) setError(e instanceof Error ? e.message : 'Пошук недоступний.') }
     finally { if (!active.signal.aborted) setLoading(false) }
   }
-  return <div className="place-search"><form className="filter-bar" onSubmit={search}><label htmlFor="place-query">Населений пункт<input id="place-query" value={query} minLength={2} maxLength={100} required placeholder="Наприклад, Львів" onChange={e => setQuery(e.target.value)} /></label><button disabled={loading || query.trim().length < 2}>Знайти місто</button></form>
+  return <div className="place-search"><form className="filter-bar" onSubmit={search}><label htmlFor="place-query">Населений пункт<input id="place-query" value={query} minLength={2} maxLength={100} required placeholder="Наприклад, Lviv" onChange={e => setQuery(e.target.value)} /></label><button disabled={loading || query.trim().length < 2}>Знайти місто</button></form>
     {loading && <p role="status">Пошук у довіднику MySQL…</p>}
     {error && <p role="alert" className="inline-error">{error}</p>}
-    {rows?.length === 0 && <p>Населених пунктів не знайдено. Спробуйте українську або латинську назву.</p>}
+    {rows?.length === 0 && <p>Населених пунктів не знайдено. Назви в довіднику записані латиницею.</p>}
     {rows && rows.length > 0 && <ul className="place-results">{rows.map(place => <li key={place.id}><button type="button" className="secondary" onClick={() => { controller.current?.abort(); setRows(null); onSelect(place) }}>{place.name}<small>{place.lat.toFixed(4)}, {place.lon.toFixed(4)} · ID {place.id}</small></button></li>)}</ul>}
   </div>
 }

@@ -1,5 +1,6 @@
-"""Backend-to-ML boundary. Phase 2 intentionally accepts no available prediction."""
+"""Backend-to-ML boundary: health prediction stays unavailable, weather forecast is real."""
 
+from datetime import date
 from urllib.parse import urlsplit
 import os
 import math
@@ -8,6 +9,9 @@ from pathlib import Path
 import requests
 
 from ml_contract import evaluate_unavailable_request
+from .validation import finite_number
+
+FORECAST_BOUNDS = {"avg_temp": (-100, 70), "humidity": (0, 100), "solar": (0, 1600)}
 
 
 class MLClient:
@@ -20,21 +24,19 @@ class MLClient:
         )
         self.ca_file = ca_file if ca_file is not None else os.getenv("ML_TLS_CA_FILE")
 
-    def predict(self, payload):
-        unavailable = evaluate_unavailable_request(payload)
-        if payload["feature_schema_version"] != "climate-v1":
-            raise ValueError("Непідтримувана версія ознак")
+    def _post(self, path, payload):
+        """Send to the configured private service; return (response, None) or (None, reason)."""
         if not self.url or not self.token:
-            return dict(unavailable, reason="service_not_configured")
+            return None, "service_not_configured"
         try:
             if any(ord(c) < 33 or ord(c) == 127 for c in self.url):
-                return dict(unavailable, reason="service_configuration_invalid")
+                return None, "service_configuration_invalid"
             parsed = urlsplit(self.url)
             port = parsed.port
             connect = float(os.getenv("ML_CONNECT_TIMEOUT", "2"))
             read = float(os.getenv("ML_READ_TIMEOUT", "5"))
         except (ValueError, TypeError):
-            return dict(unavailable, reason="service_configuration_invalid")
+            return None, "service_configuration_invalid"
         local = parsed.hostname in {"127.0.0.1", "localhost", "::1"}
         secure = parsed.scheme == "https" and parsed.hostname == self.allowed_host
         if (
@@ -52,39 +54,85 @@ class MLClient:
             or "\r" in self.token
             or "\n" in self.token
         ):
-            return dict(unavailable, reason="service_configuration_invalid")
+            return None, "service_configuration_invalid"
         verify = self.ca_file or True
         if self.ca_file and not Path(self.ca_file).is_file():
-            return dict(unavailable, reason="service_configuration_invalid")
+            return None, "service_configuration_invalid"
         try:
             response = self.transport(
-                self.url.rstrip("/") + "/api/v1/predict",
+                self.url.rstrip("/") + path,
                 json=payload,
                 headers={"Authorization": "Bearer " + self.token},
                 timeout=(connect, read),
                 allow_redirects=False,
                 verify=verify,
             )
-            body = response.json()
-            valid = (
-                response.status_code == 503
-                and isinstance(body, dict)
-                and set(body) == set(unavailable)
-                and body.get("status") == "unavailable"
-                and body.get("value") is None
-                and body.get("model_version") is None
-                and body.get("target") is None
-                and body.get("unit") is None
-                and body.get("data_quality") == "unavailable"
-                and body.get("reason") == "model_unavailable"
-            )
-            if valid:
-                # Do not trust remote timestamps/extra fields in the public response.
-                return unavailable
-            return dict(unavailable, reason="model_contract_mismatch")
         except requests.exceptions.SSLError:
-            return dict(unavailable, reason="service_tls_failed")
+            return None, "service_tls_failed"
         except requests.Timeout:
-            return dict(unavailable, reason="service_timeout")
+            return None, "service_timeout"
         except (requests.RequestException, ValueError):
+            return None, "service_unavailable"
+        return response, None
+
+    def predict(self, payload):
+        unavailable = evaluate_unavailable_request(payload)
+        if payload["feature_schema_version"] != "climate-v1":
+            raise ValueError("Непідтримувана версія ознак")
+        response, reason = self._post("/api/v1/predict", payload)
+        if reason:
+            return dict(unavailable, reason=reason)
+        try:
+            body = response.json()
+        except ValueError:
             return dict(unavailable, reason="service_unavailable")
+        valid = (
+            response.status_code == 503
+            and isinstance(body, dict)
+            and set(body) == set(unavailable)
+            and body.get("status") == "unavailable"
+            and body.get("value") is None
+            and body.get("model_version") is None
+            and body.get("target") is None
+            and body.get("unit") is None
+            and body.get("data_quality") == "unavailable"
+            and body.get("reason") == "model_unavailable"
+        )
+        if valid:
+            # Do not trust remote timestamps/extra fields in the public response.
+            return unavailable
+        return dict(unavailable, reason="model_contract_mismatch")
+
+    def forecast(self, payload):
+        """Return (validated forecast, None) or (None, reason); never a substitute value."""
+        response, reason = self._post("/api/v1/forecast", payload)
+        if reason:
+            return None, reason
+        if response.status_code == 422:
+            return None, "unsupported_input"
+        if response.status_code != 200:
+            return None, "model_unavailable"
+        try:
+            body = response.json()
+            version = body["model_version"]
+            target = date.fromisoformat(body["target_date"]).isoformat()
+            if not isinstance(version, str) or not 0 < len(version) <= 64:
+                raise ValueError("version")
+            # Rebuild from checked fields so unexpected remote data is not forwarded.
+            return {
+                "model_version": version,
+                "target_date": target,
+                "values": {
+                    name: finite_number(body["values"][name], name, *bounds)
+                    for name, bounds in FORECAST_BOUNDS.items()
+                },
+                "test_mae": {
+                    method: {
+                        name: finite_number(body["test_mae"][method][name], name, 0, 1600)
+                        for name in FORECAST_BOUNDS
+                    }
+                    for method in ("mlp", "persistence")
+                },
+            }, None
+        except (ValueError, KeyError, TypeError):
+            return None, "model_contract_mismatch"

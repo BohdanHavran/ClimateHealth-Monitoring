@@ -15,6 +15,7 @@ async function request(path: string, init: RequestInit = {}): Promise<JsonObject
   catch (error) { if (init.signal?.aborted) throw error; throw new Error('Сервер не відповідає або час очікування вичерпано. Повторіть запит.', { cause: error }) }
   if (!response.ok) {
     if (response.status === 429) throw new Error('Ліміт запитів вичерпано. Спробуйте через хвилину.')
+    if (response.status === 422) throw new Error('Для цієї точки прогноз недоступний: модель навчена лише для території України.')
     if (response.status === 503) throw new Error('Джерело даних тимчасово недоступне. Повторіть запит пізніше.')
     throw new Error('Запит не виконано. Перевірте введені параметри.')
   }
@@ -47,6 +48,18 @@ export async function getWeather(place: Pick<Place, 'lat' | 'lon'>, signal?: Abo
     throw new Error('Некоректні погодні дані API.')
   }
   return data as Weather
+}
+export type Forecast = { model_version: string; target_date: string; values: ClimateInputs; history: (ClimateInputs & { date: string })[]; hri: HriResult; hri_interval: { low: number; high: number; nominal_level: number; test_coverage: number } | null; test_mae: Record<'mlp' | 'persistence', ClimateInputs>; medical_prediction: false }
+export async function getForecast(place: Pick<Place, 'lat' | 'lon'>, signal?: AbortSignal): Promise<Forecast> {
+  const { data } = await request('/forecast?' + new URLSearchParams({ lat: String(place.lat), lon: String(place.lon) }), { signal })
+  if (!object(data) || typeof data.model_version !== 'string' || typeof data.target_date !== 'string' || !inputs(data.values)
+    || !Array.isArray(data.history) || data.history.length !== 7 || !data.history.every(r => inputs(r) && typeof r.date === 'string')
+    || !object(data.hri) || !finite(data.hri.hri) || data.hri.hri < 0 || data.hri.hri > 1 || typeof data.hri.clipped !== 'boolean'
+    || !(data.hri_interval === null || (object(data.hri_interval) && [data.hri_interval.low, data.hri_interval.high, data.hri_interval.nominal_level, data.hri_interval.test_coverage].every(finite)))
+    || !object(data.test_mae) || !inputs(data.test_mae.mlp) || !inputs(data.test_mae.persistence) || data.medical_prediction !== false) {
+    throw new Error('Некоректний результат прогнозного API.')
+  }
+  return data as Forecast
 }
 export async function calculateHri(values: ClimateInputs, signal?: AbortSignal): Promise<HriResult> {
   const { data } = await request('/hri', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values), signal })

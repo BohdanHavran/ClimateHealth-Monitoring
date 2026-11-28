@@ -11,6 +11,42 @@ servers:
   - url: https://ml.internal.example
     description: Лише приватний адресний простір; приклад, не робочий хост.
 paths:
+  /api/v1/forecast:
+    post:
+      operationId: forecastDailyWeather
+      summary: Прогноз добової погоди моделлю weather-mlp-v1 (не медичний)
+      security:
+        - serviceBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lat, lon, history]
+              additionalProperties: false
+              properties:
+                lat: {type: number, minimum: 44.0, maximum: 52.5}
+                lon: {type: number, minimum: 22.0, maximum: 40.5}
+                history:
+                  type: array
+                  minItems: 7
+                  maxItems: 7
+                  items:
+                    type: object
+                    required: [date, avg_temp, humidity, solar]
+                    additionalProperties: false
+                    properties:
+                      date: {type: string, format: date}
+                      avg_temp: {type: number}
+                      humidity: {type: number}
+                      solar: {type: number}
+      responses:
+        '200': {description: 'target_date, values, model_version, test_mae'}
+        '401': {description: Автентифікація відсутня або не пройдена.}
+        '413': {description: Тіло понад 256 KiB.}
+        '422': {description: Некоректна історія або точка поза територією навчання.}
+        '503': {description: Файл моделі недоступний.}
   /api/v1/predict:
     post:
       operationId: predictAggregatedHealthOutcome
