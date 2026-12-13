@@ -4,7 +4,10 @@ FROM python:3.12.14-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.txt requirements-ml.txt ./
-RUN python -m pip install --no-cache-dir -r requirements-ml.txt && useradd --uid 10001 app \
+# Pull Debian fixes published after the base image was built (Trivy gate).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip install --no-cache-dir -r requirements-ml.txt && useradd --uid 10001 app \
     && install -d --owner 10001 /ml-tls
 COPY ml_contract.py ./
 COPY ml_service/ ./ml_service/

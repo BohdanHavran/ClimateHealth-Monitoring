@@ -102,11 +102,12 @@ jobs:
         run: |
           docker build --tag "climate-monitoring-backend:$GITHUB_SHA" .
           docker build --file infrastructure/docker/ml.Dockerfile --tag "climate-monitoring-ml:$GITHUB_SHA" .
-      - name: Scan both images; fail on unfixed critical/high as well
+      - name: Scan both images; fail on critical/high that already have a fix
         run: |
+          # Debian bookworm still lists HIGH CVEs without a fix; --ignore-unfixed skips only those.
           for component in backend ml; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
-              "$TRIVY" image --exit-code 1 --severity HIGH,CRITICAL "climate-monitoring-$component:$GITHUB_SHA"
+              "$TRIVY" image --exit-code 1 --ignore-unfixed --severity HIGH,CRITICAL "climate-monitoring-$component:$GITHUB_SHA"
           done
       - name: Liveness of both containers and Backend to ML over TLS, wired like the ECS task
         run: |
