@@ -159,7 +159,15 @@ jobs:
               docker tag "climate-monitoring-$component:$GITHUB_SHA" "$REGISTRY/$REPOSITORY:$GITHUB_SHA"
               docker push "$REGISTRY/$REPOSITORY:$GITHUB_SHA"
             fi
-            aws ecr wait image-scan-complete --repository-name "$REPOSITORY" --image-id imageTag="$GITHUB_SHA"
+            # `aws ecr wait` fails at once with ScanNotFoundException while ECR has not yet created the scan record after a push, so poll instead.
+            for attempt in $(seq 1 30); do
+              STATUS="$(aws ecr describe-image-scan-findings --repository-name "$REPOSITORY" --image-id imageTag="$GITHUB_SHA" --query 'imageScanStatus.status' --output text 2>/dev/null || echo NOT_STARTED)"
+              echo "scan status of $REPOSITORY (attempt $attempt): $STATUS"
+              [[ "$STATUS" == "COMPLETE" ]] && break
+              [[ "$STATUS" == "FAILED" || "$STATUS" == "UNSUPPORTED_IMAGE" ]] && exit 1
+              sleep 10
+            done
+            [[ "$STATUS" == "COMPLETE" ]]
             aws ecr describe-image-scan-findings --repository-name "$REPOSITORY" --image-id imageTag="$GITHUB_SHA" > "$RUNNER_TEMP/scan.json"
             jq -e 'has("imageScanFindings") and (((.imageScanFindings.findingSeverityCounts.CRITICAL // 0) + (.imageScanFindings.findingSeverityCounts.HIGH // 0)) == 0)' "$RUNNER_TEMP/scan.json" > /dev/null
             DIGEST=$(aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)
