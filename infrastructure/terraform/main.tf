@@ -34,7 +34,7 @@ module "alb" {
   vpc_id = module.networking.vpc_id
   subnet_ids = module.networking.public_subnet_ids
   security_group = module.networking.alb_sg
-  certificate_arn = var.origin_certificate_arn
+  certificate_arn = aws_acm_certificate_validation.origin[0].certificate_arn
   origin_header = var.origin_verification_header
 }
 

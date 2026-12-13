@@ -33,7 +33,7 @@ terraform/
 ## Запуск API через dynv6
 
 1. У зоні dynv6 обери два піддомени, наприклад `app.<зона>` для CloudFront і `api-origin.<зона>` для ALB. Застосунок викликає `/api/*` через CloudFront.
-2. Запроси в ACM у Стокгольмі (`eu-north-1`) публічний сертифікат для `api-origin.<зона>` з DNS-перевіркою. Додай виданий ACM перевірочний CNAME у dynv6 та збережи його для поновлення. Передай `origin_hostname` і ARN виданого сертифіката `origin_certificate_arn` у HCP.
+2. Передай `origin_hostname` (наприклад, `api.<зона>`). Terraform створить у ACM (`eu-north-1`) сертифікат на зону та `*.<зона>` з DNS-перевіркою. Додай CNAME з виходу `acm_validation_records` у dynv6 (значення із крапкою в кінці) і збережи його для поновлення.
 3. Опублікуй образи API (з пакетом CA RDS для Стокгольма за шляхом `/app/infrastructure/certificates/rds-eu-north-1-bundle.crt`) та ML через завдання `images` у CI (`.github/workflows/application-ci.yml`). Створи SSM-параметр `ML_SERVICE_TOKEN`. Передай обидва digest (`backend_image`, `ml_image`) і решту змінних ECS. Запусти HCP Plan/Apply з `deploy_application=true` і `backend_desired_count=0` та перевір прив’язку ECS Capacity Provider.
 4. У dynv6 додай CNAME `api-origin.<зона>` на вихід `alb_dns`. Коли запис резолвиться публічно і сертифікат має статус `Issued`, задай `backend_desired_count=1`. Цей Apply запускає задачу ECS і додає `/api/*` до CloudFront. ASG використовує тільки Spot у трьох зонах доступності. За відсутності Spot у всіх трьох API може бути недоступний.
 

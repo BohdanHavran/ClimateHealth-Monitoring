@@ -101,18 +101,6 @@ variable "frontend_domain" {
     error_message = "Provide a lowercase frontend hostname distinct from the ALB origin and an IAM certificate ID."
   }
 }
-variable "origin_certificate_arn" {
-  type = string
-  default = null
-  description = "Issued ALB ACM certificate ARN with correct DNS SAN/account/region."
-  validation {
-    condition = var.origin_certificate_arn == null ? !var.deploy_application : (
-      can(regex("^arn:aws:acm:${var.aws_region}:[0-9]{12}:certificate/[0-9a-f-]+$", var.origin_certificate_arn)) &&
-      try(split(":", var.origin_certificate_arn)[4] == data.aws_caller_identity.current.account_id, false)
-    )
-    error_message = "Provide an ACM certificate ARN in the selected account and region; issuance/SAN need review."
-  }
-}
 variable "origin_verification_header" {
   type = string
   default = null

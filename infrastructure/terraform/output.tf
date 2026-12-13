@@ -11,3 +11,6 @@ output "ecs_service" { value = try(module.backend[0].service, null) }
 output "backend_asg" { value = try(module.backend[0].asg_name, null) }
 output "task_definition_arn" { value = try(module.backend[0].task_definition_arn, null) }
 output "capacity_provider" { value = try(module.backend[0].capacity_provider, null) }
+output "acm_validation_records" {
+  value = [for o in try(aws_acm_certificate.origin[0].domain_validation_options, []) : { name = o.resource_record_name, type = o.resource_record_type, value = o.resource_record_value }]
+}

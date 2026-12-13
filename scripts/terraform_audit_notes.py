@@ -62,7 +62,6 @@ VARIABLE_PURPOSE = {
     "task_memory_mib": "Hard memory limit container; не дорівнює усій RAM host,512MiB зарезервовано для ECS/OS.",
     "allow_deployment_capacity": "Дозволяє ASGmax2 та deployment100/200%; не гарантує швидкий launch/zero downtime.",
     "origin_hostname": "Справжнє origin DNS імʼя для CloudFront, ACM та Route53 alias; certificate/DNS zone існують поза root.",
-    "origin_certificate_arn": "ARN уже виданого ACM certificate для HTTPS ALB; перевіряються shape/region/account, не факт issuance.",
     "origin_verification_header": "Випадковий секрет між CloudFront і ALB listener rule; не user auth; зберігається в protected state.",
     "runtime_secret_arns": "Map SSM parameter ARNs для reader DB_USER/DB_PASS і optional ML_SERVICE_TOKEN, без plaintext credentials.",  # pragma: allowlist secret -- documentation prose only, never credential values
     "database_mode": "Вибір rds або baked private ec2 MySQL; не міграція даних, перемикання не є безпечним rollback.",
@@ -85,7 +84,7 @@ VARIABLE_PURPOSE = {
     "artifact_bucket_arn": "ARN artifact bucket з frontend output для scoped AI/DB backup S3 permissions.",
     "vpc_id": "Ідентифікатор VPC з networking output для SG або ALB target group.",
     "subnet_ids": "Список subnet IDs: ALBpublic pair або RDSprivate pair; EC2 MySQL бере першу private subnet.",
-    "certificate_arn": "Внутрішній ALB input з root origin_certificate_arn.",
+    "certificate_arn": "Внутрішній ALB input: сертифікат ACM, яким керує root `certificate.tf`.",
     "origin_header": "Внутрішня sensitive копія root origin_verification_header для ALB або CloudFront; не окремий секрет.",
     "ecr_names": "Два імені ECR repositories, сформовані root; for_each keys відомі з inputs.",
     "region": "Child ECS awslogs region, переданий з root aws_region; не новий provider і не alias.",

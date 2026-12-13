@@ -56,7 +56,7 @@ class TerraformVariantBTests(unittest.TestCase):
         self.assertNotIn('name_suffix', self.variables)
 
     def test_one_small_root_without_speculative_ai_or_creation_flags(self):
-        self.assertEqual(len(self.variables), 15)
+        self.assertEqual(len(self.variables), 14)
         self.assertEqual({name for name,b in self.variables.items() if 'default' not in b['attrs']}, {'environment','aws_region'})
         self.assertFalse(any(n.endswith('_provisioned') or n.endswith('_reviewed') for n in self.variables))
         self.assertFalse({'owner','aws_account_id','ai','database_mode','mysql_ami_id'} & self.variables.keys())
