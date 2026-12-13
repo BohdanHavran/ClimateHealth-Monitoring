@@ -10,7 +10,7 @@ module "networking" {
 }
 module "ecr" {
   source = "./modules/ecr"
-  ecr_names = ["${local.name}-backend"]
+  ecr_names = ["${local.name}-backend", "${local.name}-ml"]
 }
 module "database" {
   source = "./modules/mysql"
@@ -57,9 +57,10 @@ module "backend" {
   target_group_arn = module.alb[0].target_group_arn
   listener_rule_arn = module.alb[0].listener_rule_arn
   image = var.backend_image
+  ml_image = var.ml_image
   desired_count = var.backend_desired_count
   max_instances = var.backend_max_instances
-  repository_arn = module.ecr.arns["${local.name}-backend"]
+  repository_arns = values(module.ecr.arns)
   secret_arns = var.runtime_secret_arns
   db_host = module.database.host
   log_group_name = aws_cloudwatch_log_group.backend.name

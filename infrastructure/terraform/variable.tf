@@ -57,6 +57,15 @@ variable "backend_image" {
     error_message = "Use an immutable digest from the selected account/region/environment backend ECR repository."
   }
 }
+variable "ml_image" {
+  type = string
+  default = null
+  description = "Reviewed digest in this environment's ML ECR repository; CI supplies the digest."
+  validation {
+    condition = var.ml_image == null ? !var.deploy_application : (can(regex("@sha256:[a-f0-9]{64}$", var.ml_image)) && startswith(var.ml_image, "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.aws_region}.amazonaws.com/${local.name}-ml@sha256:"))
+    error_message = "Use an immutable digest from the selected account/region/environment ML ECR repository."
+  }
+}
 variable "ecs_ami_id" {
   type = string
   default = null
@@ -117,10 +126,10 @@ variable "origin_verification_header" {
 variable "runtime_secret_arns" {
   type = map(string)
   default = {}
-  description = "SSM ARN references for the RDS reader DB_USER and DB_PASS, never secret values."
+  description = "SSM ARN references for the RDS reader DB_USER, DB_PASS and the shared ML_SERVICE_TOKEN, never secret values."
   validation {
-    condition = (!var.deploy_application || alltrue([for key in ["DB_USER", "DB_PASS"] : contains(keys(var.runtime_secret_arns), key)])) && alltrue([for key, arn in var.runtime_secret_arns : contains(["DB_USER", "DB_PASS"], key) && startswith(arn, "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/") && can(regex("^arn:aws:ssm:[a-z0-9-]+:[0-9]{12}:parameter/[A-Za-z0-9_./-]+$", arn))])
-    error_message = "Only reader DB_USER/DB_PASS SSM parameter ARNs in the selected account/region are accepted."
+    condition = (!var.deploy_application || alltrue([for key in ["DB_USER", "DB_PASS", "ML_SERVICE_TOKEN"] : contains(keys(var.runtime_secret_arns), key)])) && alltrue([for key, arn in var.runtime_secret_arns : contains(["DB_USER", "DB_PASS", "ML_SERVICE_TOKEN"], key) && startswith(arn, "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/") && can(regex("^arn:aws:ssm:[a-z0-9-]+:[0-9]{12}:parameter/[A-Za-z0-9_./-]+$", arn))])
+    error_message = "Only DB_USER/DB_PASS/ML_SERVICE_TOKEN SSM parameter ARNs in the selected account/region are accepted."
   }
 }
 variable "permissions_boundary_arn" {

@@ -83,30 +83,89 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm audit --audit-level=high
-  container:
-    if: ${{ false }} # Phase 2: Docker execution is deferred.
+  images:
     runs-on: ubuntu-latest
-    needs: tests
-    timeout-minutes: 20
+    needs: [tests, frontend]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # used only by the publication steps; the AWS role trusts main alone
+    env:
+      PUBLISH: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AWS_ECR_PUSH_ROLE_ARN != '' }}
+      # Pinned by digest: Trivy image tags were replaced in the 2026 supply-chain incident.
+      TRIVY: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Build versioned backend image without publishing
-        run: docker build --tag climate-monitoring-backend:${{ github.sha }} .
-      - name: Scan the image; fail on unfixed critical/high as well
-        run: >-
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
-          aquasec/trivy:0.61.1 image --exit-code 1 --severity HIGH,CRITICAL
-          climate-monitoring-backend:${{ github.sha }}
-      - name: Liveness smoke test without production secrets
+      - name: Build both images, each from its own context allowlist
         run: |
-          docker run --detach --name climate-ci --publish 127.0.0.1:8000:8000 climate-monitoring-backend:${{ github.sha }}
-          for attempt in $(seq 1 20); do
-            if curl --fail --silent http://127.0.0.1:8000/health/live; then exit 0; fi
-            sleep 2
+          docker build --tag "climate-monitoring-backend:$GITHUB_SHA" .
+          docker build --file infrastructure/docker/ml.Dockerfile --tag "climate-monitoring-ml:$GITHUB_SHA" .
+      - name: Scan both images; fail on unfixed critical/high as well
+        run: |
+          for component in backend ml; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
+              "$TRIVY" image --exit-code 1 --severity HIGH,CRITICAL "climate-monitoring-$component:$GITHUB_SHA"
           done
-          exit 1
-      - name: Clean disposable container
+      - name: Liveness of both containers and Backend to ML over TLS, wired like the ECS task
+        run: |
+          set -euo pipefail
+          export ML_SERVICE_TOKEN="$(openssl rand -hex 24)"
+          docker volume create ml-tls
+          docker run --detach --name ml --read-only --tmpfs /tmp --volume ml-tls:/ml-tls \
+            --env ML_TLS_DIR=/ml-tls --env ML_SERVICE_TOKEN "climate-monitoring-ml:$GITHUB_SHA"
+          docker run --detach --name backend --link ml --read-only --tmpfs /tmp --volume ml-tls:/ml-tls:ro \
+            --publish 127.0.0.1:8000:8000 --env CLIMATE_ENV=aws --env ML_SERVICE_URL=https://ml:8001 \
+            --env ML_SERVICE_ALLOWED_HOST=ml --env ML_TLS_CA_FILE=/ml-tls/ca.crt --env ML_SERVICE_TOKEN \
+            "climate-monitoring-backend:$GITHUB_SHA"
+          ready() { docker exec ml python -m ml_service.serve --check 2>/dev/null && curl --fail --silent http://127.0.0.1:8000/health/live; }
+          for attempt in $(seq 1 30); do ready && break; sleep 2; done
+          ready
+          docker exec --interactive backend python - < scripts/smoke_images.py
+          # Backend stays up without ML; a restarted ML issues a new certificate that Backend picks up.
+          docker kill ml
+          curl --fail --silent http://127.0.0.1:8000/health/live
+          docker start ml
+          for attempt in $(seq 1 30); do ready && break; sleep 2; done
+          ready
+          docker exec --interactive backend python - < scripts/smoke_images.py
+      - name: Container logs after a failure
+        if: failure()
+        run: |
+          docker logs backend || true
+          docker logs ml || true
+      - name: Temporary AWS credentials through GitHub OIDC
+        if: env.PUBLISH == 'true'
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.AWS_ECR_PUSH_ROLE_ARN }}
+          aws-region: eu-north-1
+          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
+      - name: Push both scanned images to ECR and report their digests
+        if: env.PUBLISH == 'true'
+        env:
+          ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          REGISTRY="$ACCOUNT_ID.dkr.ecr.eu-north-1.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          for component in backend ml; do
+            REPOSITORY="climatehealth-dev-$component"
+            # Tags are immutable: a rerun keeps the image already published for this commit.
+            if ! aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$GITHUB_SHA" > /dev/null 2>&1; then
+              docker tag "climate-monitoring-$component:$GITHUB_SHA" "$REGISTRY/$REPOSITORY:$GITHUB_SHA"
+              docker push "$REGISTRY/$REPOSITORY:$GITHUB_SHA"
+            fi
+            aws ecr wait image-scan-complete --repository-name "$REPOSITORY" --image-id imageTag="$GITHUB_SHA"
+            aws ecr describe-image-scan-findings --repository-name "$REPOSITORY" --image-id imageTag="$GITHUB_SHA" > "$RUNNER_TEMP/scan.json"
+            jq -e 'has("imageScanFindings") and (((.imageScanFindings.findingSeverityCounts.CRITICAL // 0) + (.imageScanFindings.findingSeverityCounts.HIGH // 0)) == 0)' "$RUNNER_TEMP/scan.json" > /dev/null
+            DIGEST=$(aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)
+            [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+            printf 'HCP variable %s_image = %s/%s@%s\n' "$component" "$REGISTRY" "$REPOSITORY" "$DIGEST" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Clean disposable containers
         if: always()
-        run: docker rm -f climate-ci || true
+        run: |
+          docker rm --force backend ml || true
+          docker volume rm ml-tls || true

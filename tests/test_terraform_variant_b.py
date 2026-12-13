@@ -56,7 +56,7 @@ class TerraformVariantBTests(unittest.TestCase):
         self.assertNotIn('name_suffix', self.variables)
 
     def test_one_small_root_without_speculative_ai_or_creation_flags(self):
-        self.assertEqual(len(self.variables), 14)
+        self.assertEqual(len(self.variables), 15)
         self.assertEqual({name for name,b in self.variables.items() if 'default' not in b['attrs']}, {'environment','aws_region'})
         self.assertFalse(any(n.endswith('_provisioned') or n.endswith('_reviewed') for n in self.variables))
         self.assertFalse({'owner','aws_account_id','ai','database_mode','mysql_ami_id'} & self.variables.keys())
@@ -83,12 +83,65 @@ class TerraformVariantBTests(unittest.TestCase):
         self.assertEqual(self.variables['backend_desired_count']['attrs']['default'],'0')
         self.assertEqual(self.variables['backend_max_instances']['attrs']['default'],'1')
         backend=(BASE/'modules/ecs-backend/main.tf').read_text()
-        for setting in ['instance_type        = "t3.small"','ECS_RESERVED_MEMORY=512','memory = 1024','hostPort = 8080','wait_for_steady_state = true','task_definition = aws_ecs_task_definition.initial.arn','aws_autoscaling_group.host]']:
+        for setting in ['instance_type        = "t3.small"','ECS_RESERVED_MEMORY=256','memory = 1024','hostPort = 8080','wait_for_steady_state = true','task_definition = aws_ecs_task_definition.initial.arn','aws_autoscaling_group.host]']:
             self.assertIn(setting,backend)
         self.assertNotIn('ignore_changes = [task_definition]',backend)
         self.assertNotIn('task_role_arn',backend)
         self.assertIn('ignore_changes = [desired_capacity]',backend)
         self.assertIn('managed_draining = "ENABLED"',backend)
+
+    def containers(self):
+        """Source text of each container definition, keyed by container name."""
+        source=(BASE/'modules/ecs-backend/main.tf').read_text(encoding='utf8')
+        definitions=source.split('container_definitions = jsonencode(')[1].split('resource "aws_ecs_service"')[0]
+        start=definitions.index('name = "ml"')
+        return {'backend':definitions[:start],'ml':definitions[start:]}, source
+
+    def test_ml_container_is_optional_restartable_and_private(self):
+        found,source=self.containers()
+        ml=found['ml']
+        for setting in ['name = "ml", image = var.ml_image, essential = false',
+                        'restartPolicy = { enabled = true','memory = 512, cpu = 256','readonlyRootFilesystem = true',
+                        '"awslogs-stream-prefix"="ml"','"-m","ml_service.serve","--check"',
+                        '{name="ML_TLS_DIR",value="/ml-tls"}','containerPath = "/ml-tls", readOnly = false']:
+            self.assertIn(setting,ml)
+        self.assertNotIn('portMappings =',ml)
+        self.assertIn('network_mode = "bridge"',source)
+        self.assertIn('scope = "task"',source)
+
+    def test_backend_reaches_ml_over_tls_through_the_link(self):
+        backend=self.containers()[0]['backend']
+        for setting in ['links = ["ml"]','{name="ML_SERVICE_URL",value="https://ml:8001"}',
+                        '{name="ML_SERVICE_ALLOWED_HOST",value="ml"}','{name="ML_TLS_CA_FILE",value="/ml-tls/ca.crt"}',
+                        'containerPath = "/ml-tls", readOnly = true']:
+            self.assertIn(setting,backend)
+
+    def test_one_token_parameter_and_no_database_secrets_in_ml(self):
+        found,_=self.containers()
+        self.assertIn('secrets = [for k,v in var.secret_arns : { name=k, valueFrom=v } if k == "ML_SERVICE_TOKEN"]',found['ml'])
+        self.assertNotIn('DB_',found['ml'])
+        self.assertIn('secrets = [for k,v in var.secret_arns : { name=k, valueFrom=v }],',found['backend'])
+        body=self.variables['runtime_secret_arns']['body']
+        self.assertEqual(body.count('["DB_USER", "DB_PASS", "ML_SERVICE_TOKEN"]'),2)
+
+    def test_task_memory_fits_beside_the_reserved_host_memory(self):
+        found,source=self.containers()
+        total=sum(int(re.search(r'\bmemory = (\d+)',text)[1]) for text in found.values())
+        reserved=int(re.search(r'ECS_RESERVED_MEMORY=(\d+)',source)[1])
+        self.assertEqual(total,1536)
+        # 2048 MiB nominal; the instance reports less, so this is a floor check, not proof of placement.
+        self.assertLessEqual(total+reserved,1792)
+
+    def test_both_images_are_immutable_repositories_readable_by_execution_role(self):
+        root=(BASE/'main.tf').read_text(encoding='utf8')
+        self.assertIn('ecr_names = ["${local.name}-backend", "${local.name}-ml"]',root)
+        self.assertIn('repository_arns = values(module.ecr.arns)',root)
+        self.assertIn('Resource = var.repository_arns',self.containers()[1])
+        for component in ['backend','ml']:
+            body=self.variables[f'{component}_image']['body']
+            self.assertIn(f'var.{component}_image == null ? !var.deploy_application',body)
+            self.assertIn('@sha256:[a-f0-9]{64}$',body)
+            self.assertIn('${local.name}-'+component+'@sha256:',body)
 
     def test_strict_origin_and_private_network_contracts(self):
         alb=(BASE/'modules/alb/main.tf').read_text()
