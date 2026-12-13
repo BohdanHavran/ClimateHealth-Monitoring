@@ -48,6 +48,7 @@ def main():
         report = {'fixture':'synthetic technical test only', 'backend_status':response.status_code,
                   'ml_reason':result['reason'],'value':result['value'],'database_access':False,
                   'transport':'real loopback Flask -> authenticated FastAPI HTTP'}
+        (ROOT/'docs/reports').mkdir(parents=True, exist_ok=True)  # docs/ is local-only and absent on a fresh clone
         (ROOT/'docs/reports/phase2-ml-http.json').write_text(json.dumps(report,indent=2),encoding='utf8')
         print('Real Flask -> ML HTTP passed: honest 503 model_unavailable, no prediction')
     finally:
