@@ -56,7 +56,5 @@ coverage/
 .tools/
 
 # Local inspection metadata and Graphify extraction cache
-docs/mysql-inspection.json
-docs/graphify/.cache/
-docs/graphify/graph.html
-docs/graphify/graph.json
+# Internal project documentation stays local.
+docs/

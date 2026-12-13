@@ -56,8 +56,8 @@ jobs:
         run: node tests/test_frontend.cjs
       - name: Validate ML OpenAPI contract
         run: |
-          python -m openapi_spec_validator docs/api/ml.openapi.yaml
-          python -m openapi_spec_validator docs/api/backend.openapi.yaml
+          python -m openapi_spec_validator api/ml.openapi.yaml
+          python -m openapi_spec_validator api/backend.openapi.yaml
       - name: Real local Backend to ML HTTP without a model
         run: python scripts/smoke_ml_http.py
       - name: Dependency vulnerability audit

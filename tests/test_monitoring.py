@@ -74,7 +74,7 @@ class MonitoringTests(unittest.TestCase):
         self.assertEqual(transport.call_count,1)
         self.assertFalse(transport.call_args.kwargs['allow_redirects'])
         self.assertIn('shortwave_radiation',transport.call_args.kwargs['params']['current'])
-        schema = yaml.safe_load((Path(__file__).resolve().parents[1]/'docs/api/backend.openapi.yaml').read_text(encoding='utf8'))
+        schema = yaml.safe_load((Path(__file__).resolve().parents[1]/'api/backend.openapi.yaml').read_text(encoding='utf8'))
         jsonschema.validate(first,schema['components']['schemas']['CurrentWeather'])
 
     def test_missing_invalid_and_unexpected_units_never_cached(self):
