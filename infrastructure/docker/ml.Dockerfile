@@ -1,6 +1,6 @@
 # Weather forecast model; the health prediction stays model_unavailable.
 # Build from the repository root; ml.Dockerfile.dockerignore limits the context.
-FROM python:3.12.14-slim-bookworm
+FROM python:3.12.14-slim-trixie
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY requirements.txt requirements-ml.txt ./
