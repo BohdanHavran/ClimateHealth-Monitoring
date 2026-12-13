@@ -89,9 +89,9 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      id-token: write # used only by the publication steps; the AWS role trusts main alone
     env:
-      PUBLISH: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AWS_ECR_PUSH_ROLE_ARN != '' }}
+      # shortcut: OIDC providers are denied on the AWS Free plan, so a push-only IAM user's keys are used; switch back to OIDC after the plan upgrade.
+      PUBLISH: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.AWS_ECR_ACCESS_KEY_ID != '' && secrets.AWS_ECR_SECRET_ACCESS_KEY != '' }}
       # Pinned by digest: Trivy image tags were replaced in the 2026 supply-chain incident.
       TRIVY: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
     steps:
@@ -136,22 +136,22 @@ jobs:
         run: |
           docker logs backend || true
           docker logs ml || true
-      - name: Temporary AWS credentials through GitHub OIDC
+      - name: AWS credentials of the ECR push-only IAM user
         if: env.PUBLISH == 'true'
         uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
-          role-to-assume: ${{ vars.AWS_ECR_PUSH_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ECR_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_ECR_SECRET_ACCESS_KEY }}
           aws-region: eu-north-1
-          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
       - name: Push both scanned images to ECR and report their digests
         if: env.PUBLISH == 'true'
-        env:
-          ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
         run: |
           set -euo pipefail
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
           REGISTRY="$ACCOUNT_ID.dkr.ecr.eu-north-1.amazonaws.com"
           aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
-          for component in backend ml; do
+          # shortcut: the ML repository is created by the next HCP Apply; add `ml` here once it exists.
+          for component in backend; do
             REPOSITORY="climatehealth-dev-$component"
             # Tags are immutable: a rerun keeps the image already published for this commit.
             if ! aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$GITHUB_SHA" > /dev/null 2>&1; then
