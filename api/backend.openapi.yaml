@@ -132,6 +132,22 @@ paths:
         '400': {$ref: '#/components/responses/Invalid'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/forecast:
+    get:
+      summary: Нейромережевий прогноз погоди на добу вперед та HRI
+      description: >-
+        Сім останніх повних діб Open-Meteo передаються локальному ML-сервісу. Прогнозуються
+        середньодобові температура, вологість і радіація; HRI рахується 27 правилами.
+        Це не медичний прогноз (medical_prediction=false).
+      parameters:
+        - {in: query, name: lat, required: true, schema: {type: number, minimum: -90, maximum: 90}}
+        - {in: query, name: lon, required: true, schema: {type: number, minimum: -180, maximum: 180}}
+      responses:
+        '200': {description: 'data.target_date, values, history, hri, test_mae, model_version'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '422': {description: Точка поза територією навчання моделі}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/predictions:
     post:
       summary: Flask → локальний автентифікований ML-сервіс

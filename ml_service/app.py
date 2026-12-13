@@ -1,38 +1,77 @@
 import hmac
 import json
 import os
+from functools import lru_cache
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from ml_contract import ContractError, evaluate_unavailable_request
+from ml_pipeline.weather_forecast import WeatherModel
 
-app = FastAPI(title="Climate health ML boundary", version="0.2.0", docs_url=None, redoc_url=None)
-
-
-@app.get("/health/live")
-def live():
-    return {"status": "ok", "model_status": "unavailable"}
+app = FastAPI(title="Climate health ML boundary", version="0.3.0", docs_url=None, redoc_url=None)
 
 
-@app.post("/api/v1/predict")
-async def predict(request: Request):
+def error(code, status):
+    return JSONResponse({"error": {"code": code}}, status_code=status)
+
+
+async def authorized_payload(request):
+    """Return (payload, None) or (None, error response); shared trust boundary."""
     token = os.getenv("ML_SERVICE_TOKEN", "")
     header = request.headers.get("authorization", "")
     if not token or not hmac.compare_digest(header.encode(), ("Bearer " + token).encode()):
-        return JSONResponse({"error": {"code": "unauthorized"}}, status_code=401)
+        return None, error("unauthorized", 401)
     # Enforce the limit while receiving, even if Content-Length is absent.
     chunks, size = [], 0
     async for chunk in request.stream():
         size += len(chunk)
         if size > 262144:
-            return JSONResponse({"error": {"code": "request_too_large"}}, status_code=413)
+            return None, error("request_too_large", 413)
         chunks.append(chunk)
     try:
-        payload = json.loads(b"".join(chunks))
+        return json.loads(b"".join(chunks)), None
+    except ValueError:
+        return None, error("invalid_features", 422)
+
+
+@lru_cache(maxsize=1)
+def weather_model():
+    return WeatherModel()
+
+
+@app.get("/health/live")
+def live():
+    # model_status describes the health-outcome model, which does not exist.
+    return {"status": "ok", "model_status": "unavailable"}
+
+
+@app.post("/api/v1/predict")
+async def predict(request: Request):
+    payload, failure = await authorized_payload(request)
+    if failure:
+        return failure
+    try:
         result = evaluate_unavailable_request(payload)
         if payload["feature_schema_version"] != "climate-v1":
             raise ContractError("Unsupported feature schema")
     except (ValueError, TypeError, KeyError):
-        return JSONResponse({"error": {"code": "invalid_features"}}, status_code=422)
+        return error("invalid_features", 422)
     return JSONResponse(result, status_code=503)
+
+
+@app.post("/api/v1/forecast")
+async def forecast(request: Request):
+    payload, failure = await authorized_payload(request)
+    if failure:
+        return failure
+    if not isinstance(payload, dict) or set(payload) != {"lat", "lon", "history"}:
+        return error("invalid_features", 422)
+    try:
+        model = weather_model()
+    except (OSError, ValueError, KeyError):
+        return error("model_unavailable", 503)
+    try:
+        return model.forecast(payload["lat"], payload["lon"], payload["history"])
+    except (ValueError, TypeError):
+        return error("invalid_features", 422)

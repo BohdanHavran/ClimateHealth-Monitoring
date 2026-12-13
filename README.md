@@ -1,6 +1,6 @@
 # ClimateHealth
 
-Дослідницька система моніторингу кліматичних умов: Flask + MySQL, React/TypeScript/Vite, ECharts і React-Leaflet. HRI — наявні 27 нечітких правил, **не медично підтверджена ймовірність захворювання**. Прогнозна нейромережа ще не навчена; ML HTTP-сервіс чесно повертає `model_unavailable`.
+Дослідницька система моніторингу кліматичних умов: Flask + MySQL, React/TypeScript/Vite, ECharts і React-Leaflet. HRI — наявні 27 нечітких правил, **не медично підтверджена ймовірність захворювання**. Нейромережа прогнозує лише погоду; медичний прогноз не навчений, і для нього ML-сервіс чесно повертає `model_unavailable`.
 
 Програмна система проєкту «Диплом». [Репозиторій](https://github.com/BohdanHavran/ClimateHealth-Monitoring), гілка `main`. Редизайн зафіксовано комітом `4b3033b`; [перевірки перед публікацією AWS-матеріалів](docs/AWS_PUBLICATION_CHECKS.md) описують наступний інфраструктурний етап. Фактичний статус кожного коміту перевіряти в [GitHub Actions](https://github.com/BohdanHavran/ClimateHealth-Monitoring/actions). Кожен push потребує окремого дозволу. Історичні звіти описують стан відповідної фази, не поточний Git status.
 
@@ -38,7 +38,23 @@ React: `http://127.0.0.1:5173`; Vite proxy `/api` → loopback Flask `:8000`. CO
 
 Погода за координатами — Open-Meteo без ключа, з перевіреними одиницями, timestamps та model-data attribution. Довідник MySQL і явно введені координати — окремі сценарії. [CC BY 4.0 data licence](https://open-meteo.com/en/licence), [free API тільки для non-commercial use та в межах квот](https://open-meteo.com/en/terms). Радіація — модельна shortwave_radiation, не станційне вимірювання. Legacy city OpenWeather API потребує локального OPENWEATHER_API_KEY і зберігає попередню апроксимацію за хмарністю. Секрети ніколи не належать до Vite env або bundle.
 
-ML за потреби: `.venv/Scripts/python.exe -m uvicorn ml_service.app:app --host 127.0.0.1 --port 8001`; обом процесам передати один локальний випадковий ML_SERVICE_TOKEN, Flask — ML_SERVICE_URL. Uvicorn сам `.env` не завантажує. Сервіс не має моделі й не повертає фіктивний прогноз. Dataset pipeline/протокол — [ML_DATA_PROTOCOL](docs/ML_DATA_PROTOCOL.md).
+ML за потреби: `.venv/Scripts/python.exe -m uvicorn ml_service.app:app --host 127.0.0.1 --port 8001`; обом процесам передати один локальний випадковий ML_SERVICE_TOKEN, Flask — ML_SERVICE_URL. Uvicorn сам `.env` не завантажує. Медичний прогноз (`/api/v1/predict`) моделі не має й не повертає фіктивних значень. Dataset pipeline/протокол — [ML_DATA_PROTOCOL](docs/ML_DATA_PROTOCOL.md).
+
+### Нейромережевий прогноз погоди
+
+`/#forecast` показує прогноз середньодобових температури, вологості й радіації на завтра (MLP 25→64→32→3) та HRI за цими значеннями. Це **прогноз погоди, не здоров’я**. Flask передає ML-сервісу (`/api/v1/forecast`) сім останніх повних діб Open-Meteo; інференс виконується на NumPy з `models/weather_mlp_v1.npz`.
+
+Перенавчання завантажує архів Open-Meteo (CC BY 4.0, лише некомерційне використання) у `data/raw/`:
+
+```powershell
+.venv/Scripts/python.exe -m pip install -r requirements-train.txt
+.venv/Scripts/python.exe scripts/train_weather_forecast.py
+.venv/Scripts/python.exe scripts/evaluate_hri_forecast.py
+```
+
+Друга команда обов’язкова: версія моделі містить відбиток її файлу, тому після перенавчання старе калібрування інтервалу не застосовується, доки його не перераховано.
+
+Метрики, часові поділи та контрольні суми даних — `experiments/weather_forecast_v1_metrics.json`. На відкладеному періоді MLP краща за «останнє значення» та кліматичну норму, але не має помітної переваги над Ridge-регресією.
 
 ## Перевірки
 

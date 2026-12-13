@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, current_app, jsonify, request
 from werkzeug.exceptions import HTTPException
 
+from .hri_interval import interval_for
 from .ml_client import MLClient
 from .rate_limit import WindowLimiter
 from .repository import ClimateRepository, schema_report
@@ -147,6 +148,38 @@ def create_api(get_connection, weather_provider=None):
             source="OpenWeather",
             solar_method="cloud_cover_approximation",
             cache_ttl_seconds=300,
+        )
+
+    @api.get("/forecast")
+    def weather_forecast():
+        lat = finite_number(request.args.get("lat"), "lat", -90, 90)
+        lon = finite_number(request.args.get("lon"), "lon", -180, 180)
+        try:
+            history = open_meteo.daily_history(lat, lon)
+        except (ValueError, KeyError, TypeError, IndexError) as error:
+            raise RuntimeError("Invalid weather source data") from error
+        client = MLClient(os.getenv("ML_SERVICE_URL"), os.getenv("ML_SERVICE_TOKEN"))
+        result, reason = client.forecast({"lat": lat, "lon": lon, "history": history})
+        if reason == "unsupported_input":
+            return failure(reason, "Модель навчена лише для території України", 422)
+        if reason:
+            return failure(reason, "Прогнозна модель недоступна", 503)
+        hri = analyze_hri(result["values"])
+        return success(
+            {
+                **result,
+                "lat": lat,
+                "lon": lon,
+                "history": history,
+                "hri": hri,
+                "hri_interval": interval_for(
+                    hri["hri"], result["target_date"], result["model_version"]
+                ),
+                "medical_prediction": False,
+            },
+            source="Open-Meteo",
+            license="CC-BY-4.0",
+            attribution_url="https://open-meteo.com/",
         )
 
     @api.post("/predictions")
