@@ -100,8 +100,9 @@ jobs:
           persist-credentials: false
       - name: Build both images, each from its own context allowlist
         run: |
-          docker build --tag "climate-monitoring-backend:$GITHUB_SHA" .
-          docker build --file infrastructure/docker/ml.Dockerfile --tag "climate-monitoring-ml:$GITHUB_SHA" .
+          # --provenance=false keeps a single manifest: ECR cannot scan an image index with an attestation.
+          docker build --provenance=false --tag "climate-monitoring-backend:$GITHUB_SHA" .
+          docker build --provenance=false --file infrastructure/docker/ml.Dockerfile --tag "climate-monitoring-ml:$GITHUB_SHA" .
       - name: Scan both images; fail on critical/high that already have a fix
         run: |
           # Debian bookworm still lists HIGH CVEs without a fix; --ignore-unfixed skips only those.
