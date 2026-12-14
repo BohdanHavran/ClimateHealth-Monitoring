@@ -129,7 +129,7 @@ services = {
   ml = {
     type    = "internal"
     enabled = true
-    image   = "271825827351.dkr.ecr.eu-north-1.amazonaws.com/climatehealth-dev-ml:b259dfa1ab6b02f3757881cbea8ee420788eadc7"
+    image   = "271825827351.dkr.ecr.eu-north-1.amazonaws.com/climatehealth-dev-ml:cfbe02111b20ae1607cc68c29a0d5f2693fedaeb"
 
     cpu           = 256
     memory        = 512
