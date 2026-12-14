@@ -37,3 +37,5 @@ terraform.rc%
 main_vars.tf
 runner_vars.yml
 setup_bastion.sh
+# Environment values are non-secret and committed; secrets come from TF_VAR_* only.
+!env/*.tfvars

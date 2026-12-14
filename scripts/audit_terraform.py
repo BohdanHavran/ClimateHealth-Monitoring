@@ -178,7 +178,9 @@ def build(base=BASE):
     scope_dirs = {"root": "."}
     for name, call in calls.items():
         scope_dirs["module." + name] = json.loads(call["attrs"]["source"]).removeprefix("./")
-    directories = {v: k for k, v in scope_dirs.items()}
+    directories = {}  # one directory can back several module calls (two ECS services)
+    for scope_name, directory_name in scope_dirs.items():
+        directories.setdefault(directory_name, []).append(scope_name)
     nodes = {}
     edges = {}
     unresolved = []
@@ -204,10 +206,13 @@ def build(base=BASE):
     for scope in scope_dirs:
         if scope != "root":
             node(scope, "directory", "module_scope")
+    scoped_blocks = []
+    for original in all_blocks:
+        for scope in directories[Path(original["file"]).parent.as_posix()]:
+            scoped_blocks.append({**original, "scope": scope})
+    all_blocks = scoped_blocks
     for b in all_blocks:
-        directory = Path(b["file"]).parent.as_posix()
-        scope = directories[directory]
-        b["scope"] = scope
+        scope = b["scope"]
         kind, labels = b["kind"], b["labels"]
         addresses = []
         if kind == "resource":

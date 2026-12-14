@@ -11,37 +11,31 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'infrastructure/terraform'
 
 
+def squash(text):
+    """Collapse runs of blanks for field extraction (`terraform fmt` aligns '=')."""
+    return re.sub(r'[ \t]+', ' ', text)
+
+
+def unspaced(text):
+    """Drop all whitespace so contracts survive any `terraform fmt` layout."""
+    return re.sub(r'\s+', '', text)
+
+
 class TerraformVariantBTests(unittest.TestCase):
+    def assertIn(self, member, container, msg=None):
+        if isinstance(member, str) and isinstance(container, str):
+            member, container = unspaced(member), unspaced(container)
+        super().assertIn(member, container, msg)
+
+    def assertNotIn(self, member, container, msg=None):
+        if isinstance(member, str) and isinstance(container, str):
+            member, container = unspaced(member), unspaced(container)
+        super().assertNotIn(member, container, msg)
+
     @classmethod
     def setUpClass(cls):
         cls.graph = build(BASE)
         cls.variables = {b['labels'][0]: b for b in cls.graph['blocks'] if b['kind']=='variable' and b['scope']=='root'}
-        body = cls.variables['origin_verification_header']['body']
-        match = re.search(r'regex\(("[^"\n]+"),\s*var\.origin_verification_header', body)
-        cls.header_pattern = json.loads(match[1])
-
-    def test_header_rule_remains_linked_to_sensitive_public_input(self):
-        var = self.variables['origin_verification_header']
-        self.assertEqual(var['attrs']['sensitive'], 'true')
-        self.assertIn('== null ? !var.deploy_application', var['body'])
-        self.assertEqual(self.header_pattern, '^[A-Za-z0-9_-]{32,128}$')
-
-    def test_header_rejects_wildcards(self):
-        for value in ['*'*32, 'a'*31+'*', 'a'*31+'?']:
-            self.assertFalse(bool(re.fullmatch(self.header_pattern, value)))
-
-    def test_header_rejects_empty_short_and_over_limit(self):
-        for length in [0, 1, 31, 129, 256]:
-            self.assertFalse(bool(re.fullmatch(self.header_pattern, 'a'*length)))
-
-    def test_header_rejects_whitespace_controls_and_non_url_safe_chars(self):
-        for char in [' ', '\n', '\r', '\t', '\x00', '+', '/', '=', 'é']:
-            self.assertFalse(bool(re.fullmatch(self.header_pattern, 'a'*31+char)))
-
-    def test_header_accepts_generated_urlsafe_value_and_boundaries(self):
-        self.assertTrue(bool(re.fullmatch(self.header_pattern, secrets.token_urlsafe(48))))
-        for length in [32, 128]:
-            self.assertTrue(bool(re.fullmatch(self.header_pattern, 'a'*length)))
 
     def test_hostname_regex_is_correctly_hcl_escaped(self):
         body=self.variables['origin_hostname']['body']
@@ -56,7 +50,7 @@ class TerraformVariantBTests(unittest.TestCase):
         self.assertNotIn('name_suffix', self.variables)
 
     def test_one_small_root_without_speculative_ai_or_creation_flags(self):
-        self.assertEqual(len(self.variables), 14)
+        self.assertEqual(len(self.variables), 9)
         self.assertEqual({name for name,b in self.variables.items() if 'default' not in b['attrs']}, {'environment','aws_region'})
         self.assertFalse(any(n.endswith('_provisioned') or n.endswith('_reviewed') for n in self.variables))
         self.assertFalse({'owner','aws_account_id','ai','database_mode','mysql_ami_id'} & self.variables.keys())
@@ -69,10 +63,10 @@ class TerraformVariantBTests(unittest.TestCase):
 
     def test_data_and_logs_are_not_destroyed_by_application_gate(self):
         root=blocks(BASE/'main.tf',BASE)
-        for name in ['networking','ecr','frontend','database']:
+        for name in ['networking','ecr','frontend','database','cluster']:
             call=next(b for b in root if b['kind']=='module' and b['labels']==[name])
             self.assertNotIn('count',call['attrs'])
-        log=next(b for b in root if b['kind']=='resource' and b['labels']==['aws_cloudwatch_log_group','backend'])
+        log=next(b for b in blocks(BASE/'modules/ecs-cluster/main.tf',BASE) if b['kind']=='resource' and b['labels']==['aws_cloudwatch_log_group','this'])
         self.assertNotIn('count', log['attrs'])
         self.assertIn('prevent_destroy = true',log['body'])
         db=(BASE/'modules/mysql/main.tf').read_text()
@@ -80,78 +74,100 @@ class TerraformVariantBTests(unittest.TestCase):
             self.assertIn(setting,db)
 
     def test_bootstrap_and_hcp_task_ownership_contract(self):
-        self.assertEqual(self.variables['backend_desired_count']['attrs']['default'],'0')
-        self.assertEqual(self.variables['backend_max_instances']['attrs']['default'],'1')
-        backend=(BASE/'modules/ecs-backend/main.tf').read_text()
-        for setting in ['instance_type        = "t3.small"','ECS_RESERVED_MEMORY=256','memory = 1024','hostPort = 8080','wait_for_steady_state = true','task_definition = aws_ecs_task_definition.initial.arn','aws_autoscaling_group.host]']:
-            self.assertIn(setting,backend)
-        self.assertNotIn('ignore_changes = [task_definition]',backend)
-        self.assertNotIn('task_role_arn',backend)
-        self.assertIn('ignore_changes = [desired_capacity]',backend)
-        self.assertIn('managed_draining = "ENABLED"',backend)
+        self.assertIn('spot = optional(object({ min = optional(number, 0), max = optional(number, 1) }), {})',squash(self.variables['cluster']['body']))
+        self.assertIn('contains([1, 2], g.max)',self.variables['cluster']['body'])
+        self.assertEqual(self.variables['cluster']['attrs']['default'],'{}')
+        self.assertEqual(self.variables['services']['attrs']['default'],'{}')
+        cluster=(BASE/'modules/ecs-cluster/main.tf').read_text()
+        for setting in ['instance_type = var.instance_type','ECS_RESERVED_MEMORY=${var.reserved_memory_mib}','ignore_changes = [desired_capacity]','managed_draining = "ENABLED"']:
+            self.assertIn(setting,cluster)
+        self.assertIn('default = "t3.small"',(BASE/'modules/ecs-cluster/variables.tf').read_text())
+        service=(BASE/'modules/ecs-service/main.tf').read_text()
+        self.assertIn('wait_for_steady_state = var.wait_for_steady_state',service)
+        self.assertIn('task_definition = aws_ecs_task_definition.this.arn',service)
+        self.assertNotIn('ignore_changes = [task_definition]',service)
+        self.assertNotIn('task_role_arn',service)
 
-    def containers(self):
-        """Source text of each container definition, keyed by container name."""
-        source=(BASE/'modules/ecs-backend/main.tf').read_text(encoding='utf8')
-        definitions=source.split('container_definitions = jsonencode(')[1].split('resource "aws_ecs_service"')[0]
-        start=definitions.index('name = "ml"')
-        return {'backend':definitions[:start],'ml':definitions[start:]}, source
+    def test_services_are_created_by_one_module_call(self):
+        root=squash((BASE/'main.tf').read_text(encoding='utf8'))
+        self.assertEqual(root.count('source = "./modules/ecs-service"'),1)
+        self.assertIn('module "service" { for_each = local.active',root)
+        self.assertNotIn('deploy_application',root)
 
-    def test_ml_container_is_optional_restartable_and_private(self):
-        found,source=self.containers()
-        ml=found['ml']
-        for setting in ['name = "ml", image = var.ml_image, essential = false',
-                        'restartPolicy = { enabled = true','memory = 512, cpu = 256','readonlyRootFilesystem = true',
-                        '"awslogs-stream-prefix"="ml"','"-m","ml_service.serve","--check"',
-                        '{name="ML_TLS_DIR",value="/ml-tls"}','containerPath = "/ml-tls", readOnly = false']:
+    def services(self):
+        """Source text of each service block in env/dev.tfvars, keyed by service name."""
+        text=squash((BASE/'env/dev.tfvars').read_text(encoding='utf8'))
+        body=text.split('services = {')[1]
+        start=body.index('ml = {')
+        return {'backend':body[:start],'ml':body[start:]}
+
+    def test_ml_is_a_private_awsvpc_service_with_its_own_security_group(self):
+        ml=self.services()['ml']
+        for setting in ['type = "internal"','memory = 512','cpu = 256','"-m", "ml_service.serve", "--check"',
+                        'private_tls = "server"','secrets = ["ML_SERVICE_TOKEN"]']:
             self.assertIn(setting,ml)
-        self.assertNotIn('portMappings =',ml)
-        self.assertIn('network_mode = "bridge"',source)
-        self.assertIn('scope = "task"',source)
+        self.assertNotIn('alb_target_group',ml)
+        root=squash((BASE/'main.tf').read_text(encoding='utf8'))
+        self.assertIn('network_mode = { for key, s in local.active : key => local.fargate[key] || s.type == "internal" ? "awsvpc" : "bridge" }',root)
+        self.assertIn('security_group_ids = local.network_mode[key] == "awsvpc" ? [module.security.ids[key]] : []',root)
+        self.assertIn('discovery = s.type != "internal" ? null : { namespace_id = try(module.discovery[0].namespace_id, ""), name = key }',root)
+        self.assertIn('{ port = 8001, security_group = "ml", description = "ML service over TLS" }',self.services()['backend'])
+        self.assertIn('egress = []',ml)
 
-    def test_backend_reaches_ml_over_tls_through_the_link(self):
-        backend=self.containers()[0]['backend']
-        for setting in ['links = ["ml"]','{name="ML_SERVICE_URL",value="https://ml:8001"}',
-                        '{name="ML_SERVICE_ALLOWED_HOST",value="ml"}','{name="ML_TLS_CA_FILE",value="/ml-tls/ca.crt"}',
-                        'containerPath = "/ml-tls", readOnly = true']:
+    def test_backend_reaches_ml_over_tls_by_private_dns_name(self):
+        backend=self.services()['backend']
+        for setting in ['type = "external"','force_new_deployment = false','host_port = 8080','container_port = 8000','memory = 1024',
+                        'ML_SERVICE_URL = "https://{ml_host}:8001"','ML_SERVICE_ALLOWED_HOST = "{ml_host}"',
+                        'private_tls = "client"','dns_name = "api"','health_check_path = "/health/ready"']:
             self.assertIn(setting,backend)
+        root=squash((BASE/'main.tf').read_text(encoding='utf8'))
+        self.assertIn('ml_host = "ml.${local.discovery_domain}"',root)
+        self.assertIn('ML_TLS_CA_PEM = try(module.ml_tls[0].ca_cert_pem, "")',root)
 
     def test_one_token_parameter_and_no_database_secrets_in_ml(self):
-        found,_=self.containers()
-        self.assertIn('secrets = [for k,v in var.secret_arns : { name=k, valueFrom=v } if k == "ML_SERVICE_TOKEN"]',found['ml'])
+        found=self.services()
+        self.assertIn('secrets = ["ML_SERVICE_TOKEN"]',found['ml'])
         self.assertNotIn('DB_',found['ml'])
-        self.assertIn('secrets = [for k,v in var.secret_arns : { name=k, valueFrom=v }],',found['backend'])
+        self.assertIn('secrets = ["DB_USER", "DB_PASS"]',found['backend'])
+        self.assertIn('DB_PASS = "${module.database.master_secret_arn}:password::"',squash((BASE/'main.tf').read_text(encoding='utf8')))
         body=self.variables['runtime_secret_arns']['body']
-        self.assertEqual(body.count('["DB_USER", "DB_PASS", "ML_SERVICE_TOKEN"]'),2)
+        self.assertIn('contains(["ML_SERVICE_TOKEN"], key)',body)
 
     def test_task_memory_fits_beside_the_reserved_host_memory(self):
-        found,source=self.containers()
-        total=sum(int(re.search(r'\bmemory = (\d+)',text)[1]) for text in found.values())
-        reserved=int(re.search(r'ECS_RESERVED_MEMORY=(\d+)',source)[1])
+        total=sum(int(re.search(r'\bmemory = (\d+)',text)[1]) for text in self.services().values())
+        reserved=int(re.search(r'default\s*=\s*(\d+)',(BASE/'modules/ecs-cluster/variables.tf').read_text().split('reserved_memory_mib')[1])[1])
         self.assertEqual(total,1536)
         # 2048 MiB nominal; the instance reports less, so this is a floor check, not proof of placement.
         self.assertLessEqual(total+reserved,1792)
 
-    def test_both_images_are_immutable_repositories_readable_by_execution_role(self):
-        root=(BASE/'main.tf').read_text(encoding='utf8')
+    def test_images_are_immutable_repositories_readable_by_execution_role(self):
+        root=re.sub(r' +',' ',(BASE/'main.tf').read_text(encoding='utf8'))  # terraform fmt aligns '='
         self.assertIn('ecr_names = ["${local.name}-backend", "${local.name}-ml"]',root)
-        self.assertIn('repository_arns = values(module.ecr.arns)',root)
-        self.assertIn('Resource = var.repository_arns',self.containers()[1])
-        for component in ['backend','ml']:
-            body=self.variables[f'{component}_image']['body']
-            self.assertIn(f'var.{component}_image == null ? !var.deploy_application',body)
-            self.assertIn('@sha256:[a-f0-9]{64}$',body)
-            self.assertIn('${local.name}-'+component+'@sha256:',body)
+        self.assertIn('repository_arn = module.ecr.arns["${local.name}-${coalesce(s.repository, key)}"]',root)
+        self.assertIn('Resource = var.repository_arns',(BASE/'modules/ecs-service/main.tf').read_text())
+        body=self.variables['services']['body']
+        self.assertIn('s.image == null ? !s.enabled',body)
+        self.assertIn('@sha256:[a-f0-9]{64}$',body)
+        self.assertIn('${local.name}-${coalesce(s.repository, key)}@sha256:',body)
 
     def test_strict_origin_and_private_network_contracts(self):
         alb=(BASE/'modules/alb/main.tf').read_text()
+        service=(BASE/'modules/ecs-service/main.tf').read_text()
         network=(BASE/'modules/networking/main.tf').read_text()
-        for setting in ['matcher = "200"','target_type = "instance"','status_code  = "403"','values = [var.origin_header]']:
-            self.assertIn(setting,alb)
-        self.assertIn('com.amazonaws.global.cloudfront.origin-facing',network)
-        self.assertIn('referenced_security_group_id = aws_security_group.alb.id',network)
-        self.assertIn('referenced_security_group_id = aws_security_group.backend.id',network)
-        self.assertNotIn('from_port = 22',network)
+        self.assertIn('status_code  = "403"',alb)
+        self.assertNotIn('aws_lb_target_group',alb)
+        for setting in ['matcher             = var.load_balancer.matcher','target_type          = local.awsvpc ? "ip" : "instance"',
+                        'host_header { values = [var.load_balancer.host] }']:
+            self.assertIn(setting,service)
+        tfvars=squash((BASE/'env/dev.tfvars').read_text(encoding='utf8'))
+        alb_block=tfvars.split('alb = {')[1].split('services = {')[0]
+        self.assertIn('{ port = 443, prefix_list = "com.amazonaws.global.cloudfront.origin-facing", description = "CloudFront only" }',alb_block)
+        self.assertIn('egress = []',alb_block)
+        self.assertIn('{ port = 3306, security_group = "database", description = "MySQL" }',self.services()['backend'])
+        rules=(BASE/'modules/security-groups/main.tf').read_text()
+        self.assertIn('if r.direction == "egress" && r.security_group != null]',rules)
+        self.assertNotIn('ingress_rule',network)
+        self.assertNotIn('22',tfvars.replace('2026-12-13',''))
         self.assertNotIn('aws_nat_gateway',network)
         self.assertIn('cidrsubnet(var.vpc_cidr, 8, 10 + count.index)',network)
 

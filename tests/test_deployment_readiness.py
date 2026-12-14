@@ -1,5 +1,6 @@
 """Offline security regressions; no DB, AWS or medical observations."""
 import os
+import re
 import ssl
 import unittest
 from unittest.mock import MagicMock, patch
@@ -99,10 +100,11 @@ class DeploymentReadinessTests(unittest.TestCase):
         from scripts.audit_terraform import blocks
         root = ROOT/'infrastructure/terraform'
         parsed = blocks(root/'main.tf', root)
-        log = next(b for b in parsed if b['kind']=='resource' and b['labels']==['aws_cloudwatch_log_group','backend'])
+        cluster_blocks = blocks(base/'ecs-cluster/main.tf', root)
+        log = next(b for b in cluster_blocks if b['kind']=='resource' and b['labels']==['aws_cloudwatch_log_group','this'])
         self.assertNotIn('count', log['attrs'])
         self.assertIn('prevent_destroy = true', log['body'])
-        for module in ['database', 'frontend', 'ecr']:
+        for module in ['database', 'frontend', 'ecr', 'cluster']:
             call = next(b for b in parsed if b['kind']=='module' and b['labels']==[module])
             self.assertNotIn('count', call['attrs'])
         self.assertFalse((base/'ai').exists())
@@ -147,17 +149,20 @@ class DeploymentReadinessTests(unittest.TestCase):
         self.assertNotRegex(workflow, r'AWS_ACCESS_KEY|AWS_SECRET')
 
     def test_no_broad_alb_barrier_and_tls_copied_to_image(self):
-        main = (ROOT/'infrastructure/terraform/main.tf').read_text()
-        backend = (ROOT/'infrastructure/terraform/modules/ecs-backend/main.tf').read_text()
-        self.assertNotIn('depends_on = [module.alb]', main)
-        self.assertIn('condition = var.listener_rule_arn != null', backend)
-        self.assertIn('DB_TLS_MODE",value="verify_identity"', backend)
+        unspaced = lambda text: re.sub(r'\s+', '', text)  # terraform fmt decides the layout
+        main = unspaced((ROOT/'infrastructure/terraform/main.tf').read_text())
+        service = unspaced((ROOT/'infrastructure/terraform/modules/ecs-service/main.tf').read_text())
+        self.assertNotIn(unspaced('depends_on = [module.alb]'), main)
+        self.assertIn(unspaced('depends_on = [aws_lb_listener_rule.this]'), service)
+        self.assertNotIn('origin_header', service)
+        tfvars = unspaced((ROOT/'infrastructure/terraform/env/dev.tfvars').read_text())
+        self.assertIn(unspaced('DB_TLS_MODE = "verify_identity"'), tfvars)
         self.assertIn('infrastructure/certificates/ ./infrastructure/certificates/', (ROOT/'Dockerfile').read_text())
         import ssl
 
         region = 'eu-north-1'
         bundle = f'infrastructure/certificates/rds-{region}-bundle.crt'
-        self.assertIn('rds-${var.region}-bundle.crt', backend)
+        self.assertIn('rds-{region}-bundle.crt', (ROOT/'infrastructure/terraform/env/dev.tfvars').read_text())
         self.assertIn(f'!{bundle}', (ROOT/'.dockerignore').read_text().splitlines())
         context = ssl.create_default_context(cafile=str(ROOT / bundle))
         self.assertTrue(context.get_ca_certs())

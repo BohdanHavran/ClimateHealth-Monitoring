@@ -1,32 +1,60 @@
 # ClimateHealth — єдиний Terraform root
 
-Варіант B: шість предметних модулів. Working Directory `infrastructure/terraform`; окремі HCP workspaces із незалежним State, Manual Apply/Auto Apply Off. Налаштована авторизація не змінюється. Не виконувати Terraform локально.
+Один корінь і одинадцять модулів. Зараз є лише оточення `dev` (демонстраційний стенд). Оточення відрізняються тільки файлами в `env/`: значеннями змінних (`<оточення>.tfvars`) і параметрами бекенду (`<оточення>_be.config`), тож нове оточення — це ще одна пара таких файлів. Секрети в `env/` не зберігаються.
 
 ```text
 terraform/
-  main.tf
-  provider.tf
-  data.tf
-  variable.tf
-  output.tf
+  main.tf  backend.tf  provider.tf  data.tf  variable.tf  output.tf
+  env/
+    dev.tfvars   dev_be.config      # значення змінних і S3-бекенд dev
   modules/
-    networking/     # VPC, три публічні та дві приватні підмережі, маршрути й SG
-    ecr/            # backend and ML immutable repositories
-    frontend/       # private S3/OAC/CloudFront
-    mysql/          # protected private RDS MySQL
-    alb/            # conditional HTTPS API origin
-    ecs-backend/    # conditional t3.small Spot / ASG / CP / task / service
+    networking/       # VPC, три публічні та дві приватні підмережі, маршрути, базові SG (alb, hosts, database)
+    acm-certificate/  # сертифікат ACM з DNS-перевіркою
+    ecr/              # незмінні репозиторії backend і ML
+    frontend/         # приватний S3, OAC, CloudFront
+    mysql/            # захищений приватний RDS MySQL
+    alb/              # балансувальник і HTTPS-слухач (за потреби); маршрути додають сервіси
+    ecs-cluster/      # кластер ECS: FARGATE, FARGATE_SPOT, групи хостів EC2 і EC2_SPOT (за потреби)
+    ecs-service/      # один сервіс: task definition, роль виконання, target group і правило ALB, Cloud Map, autoscaling
+    service-discovery/ # приватна DNS-зона Cloud Map для імен сервісів у VPC
+    private-tls/      # приватний CA і серверний сертифікат ML, ключ у SSM SecureString
+    security-groups/  # SG сервісів awsvpc і всі правила SG з tfvars
 ```
 
-Кожний child містить main.tf та provider requirements; ECR має також variable.tf.
+Кластер і кожний сервіс оновлюються окремо: нове зображення backend змінює лише `module.service["backend"]`, нове зображення ML лише `module.service["ml"]`, а тип чи кількість хостів лише `module.cluster`. `ecs-service` викликається в `main.tf` один раз із `for_each`. Усі сервіси описує змінна `services` у `env/<оточення>.tfvars`: ключ мапи (`backend`, `ml`) є ім'ям сервісу, а в блоці задаються `type`, `image`, `environment`, `secrets`, `container_port`, `host_port`, `app_protocol`, `cpu`, `memory`, `desired_count`, `health_check`, `alb_target_group`, `autoscaling`.
 
-Задача ECS має два контейнери: `backend` (256 CPU, 1024 МіБ) і необов'язковий `ml` (256 CPU, 512 МіБ, `essential = false`, `restartPolicy`). Режим `bridge`, `links` від backend до `ml`; порт 8001 не публікується. Backend звертається до `https://ml:8001`; пару ключів ML-контейнер створює під час запуску, а backend читає лише сертифікат із тому задачі. `ECS_RESERVED_MEMORY=256`, щоб 1536 МіБ задачі помістилися на t3.small; запас пам'яті треба перевірити на стенді. Задачу ще не розгортали.
+`type = "external"` означає сервіс за балансувальником: режим `bridge`, власна target group і правило на HTTPS-слухачі. Правило пропускає запит, якщо заголовок `Host` дорівнює `<alb_target_group.dns_name>.<домен>`. Доступ до ALB обмежує його група безпеки: порт 443 відкритий лише для адрес CloudFront (керований prefix list). DNS-запис Terraform не створює, бо зона в dynv6. CloudFront передає в `Host` ім'я origin, тому `dns_name` має збігатися з першою міткою `origin_hostname`. `type = "internal"` означає внутрішній сервіс без домену й балансувальника: режим `awsvpc`, ім'я `<ключ>.<проєкт>-<оточення>.internal` у Cloud Map. `autoscaling` задає `min_capacity`, `max_capacity` і цілі `cpu_target` та/або `memory_target` у відсотках. `force_new_deployment = true` перезапускає задачі сервісу на кожному apply, навіть без змін; зазвичай лишається `false`.
+
+Кластер описує блок `cluster`. `default_capacity` задає, де працюють сервіси без власного `capacity`: ключі `FARGATE`, `FARGATE_SPOT`, `EC2` (хости on-demand) і `EC2_SPOT` (хости Spot), у кожного `weight` (частка задач) і `base` (скільки задач спершу ставиться саме туди). AWS не дозволяє змішувати Fargate і EC2 в одній стратегії, тому поділ «половина на Fargate, половина на хостах» для одного сервісу неможливий: змішують FARGATE з FARGATE_SPOT або EC2 з EC2_SPOT, а різні сервіси можуть працювати на різних типах. Блок `ec2` описує хости (AMI, тип, резерв пам'яті, диск, `min`/`max` окремо для on-demand і Spot); групи хостів створюються лише тоді, коли їх використовує увімкнений сервіс. На Fargate кожен сервіс працює в режимі `awsvpc` з публічною IP-адресою, бо NAT у VPC немає; задача на Fargate оплачується посекундно, а кожна публічна IPv4-адреса окремо.
+
+Групи безпеки керуються з tfvars: `alb.security_group`, `cluster.security_group` (хости та сервіси в режимі `bridge`) і `services.<ключ>.security_group` (власна група сервісу в режимі `awsvpc`). Правило має рівно одне джерело чи ціль: `cidr`, `prefix_list` або `security_group` (`alb`, `hosts`, `database` чи ключ сервісу). Зв'язок між двома групами пишеться один раз, як egress того, хто з'єднується; відповідний ingress Terraform додає сам. Правило ALB до кожного сервісу `external` теж додається автоматично, з правильним портом для `bridge` чи `awsvpc`. Правила до вимкненого сервісу пропускаються. Логіку перевіряє `terraform test` у `modules/security-groups`. Блок `alb` задає ще TLS-політику, `idle_timeout` і захист від видалення.
+
+Кожний модуль має `terraform.tf` (версія провайдера), `variables.tf`, `main.tf` і `outputs.tf`; усі змінні та виходи мають `description`.
+
+## Запуск за оточенням
+
+State лежить у S3 (`backend.tf` містить порожній `backend "s3" {}`, решту дає `*_be.config`). HCP Terraform призупинено, тому плани й застосування запускає людина з ключами AWS у власному терміналі.
+
+```powershell
+cd infrastructure/terraform
+terraform init -reconfigure -backend-config=env/dev_be.config
+terraform plan  -var-file=env/dev.tfvars -out=tfplan
+terraform apply tfplan
+```
+
+Для іншого оточення додай `env/<оточення>.tfvars` і `env/<оточення>_be.config` з окремим ключем state і повтори `init -reconfigure`, щоб не працювати зі state іншого оточення.
+
+Перед комітом: `pre-commit run --all-files` (`terraform fmt`, `validate`, `tflint`). Конфіги не перевірялися в цьому середовищі, бо `pre-commit` і `tflint` не встановлено.
+
+Два сервіси ECS. `backend` (256 CPU, 1024 МіБ) за замовчуванням працює на хостах EC2 Spot у режимі `bridge` з адресою й виходом у інтернет самого хоста, бо ходить у зовнішні API погоди, а NAT у проєкті немає. `ml` (256 CPU, 512 МіБ) працює в режимі `awsvpc` з власною групою безпеки: порт 8001 відкритий лише для backend. Backend знаходить його за приватним іменем `ml.<проєкт>-<оточення>.internal` (Cloud Map) і звертається за `https://`. Якщо перевести ML на Fargate, йому треба додати egress 443 для ECR і SSM.
+
+Сертифікат ML видає Terraform (`private-tls`). Приватний ключ сервера лежить у state і в SSM SecureString, тому доступ до state треба обмежити; контейнер ML ключ не створює. Хост t3.small дає лише два мережеві інтерфейси задач. `ECS_RESERVED_MEMORY=256`, щоб 1536 МіБ двох задач помістилися на t3.small; запас пам'яті треба перевірити на стенді. Сервіси ще не розгортали, `terraform plan` для нових модулів не запускали.
 
 Змінні та runbook лишаються в локальній документації.
 
-Для першого Plan задай `environment` і `aws_region` та перевір доступ до AWS. Базове ім’я ресурсів має формат `climatehealth-<environment>`.
+Змінні `environment` і `aws_region` задає `env/<оточення>.tfvars`. Базове ім’я ресурсів має формат `climatehealth-<environment>`.
 
-Базовий Apply створює RDS навіть із `deploy_application=false`, тому витрати починаються вже на цьому етапі. GitHub Actions не керує ECS task definition.
+Базовий Apply створює RDS, поки жоден сервіс не вимкнено (`enabled = false`), тому витрати починаються вже на цьому етапі. GitHub Actions не керує ECS task definition.
 
 Автоматичні бекапи RDS зберігаються 1 день: AWS Free plan відхилив 7 днів. Після переходу на платний план строк можна збільшити.
 
@@ -34,27 +62,16 @@ terraform/
 
 1. У зоні dynv6 обери два піддомени, наприклад `app.<зона>` для CloudFront і `api-origin.<зона>` для ALB. Застосунок викликає `/api/*` через CloudFront.
 2. Передай `origin_hostname` (наприклад, `api.<зона>`). Terraform створить у ACM (`eu-north-1`) сертифікат на зону та `*.<зона>` з DNS-перевіркою. Додай CNAME з виходу `acm_validation_records` у dynv6 (значення із крапкою в кінці) і збережи його для поновлення.
-3. Опублікуй образи API (з пакетом CA RDS для Стокгольма за шляхом `/app/infrastructure/certificates/rds-eu-north-1-bundle.crt`) та ML через завдання `images` у CI (`.github/workflows/application-ci.yml`). Створи SSM-параметр `ML_SERVICE_TOKEN`. Передай обидва digest (`backend_image`, `ml_image`) і решту змінних ECS. Запусти HCP Plan/Apply з `deploy_application=true` і `backend_desired_count=0` та перевір прив’язку ECS Capacity Provider.
-4. У dynv6 додай CNAME `api-origin.<зона>` на вихід `alb_dns`. Коли запис резолвиться публічно і сертифікат має статус `Issued`, задай `backend_desired_count=1`. Цей Apply запускає задачу ECS і додає `/api/*` до CloudFront. ASG використовує тільки Spot у трьох зонах доступності. За відсутності Spot у всіх трьох API може бути недоступний.
+3. Опублікуй образи API (з пакетом CA RDS для Стокгольма за шляхом `/app/infrastructure/certificates/rds-eu-north-1-bundle.crt`) та ML через завдання `images` у CI (`.github/workflows/application-ci.yml`). Створи SSM-параметр `ML_SERVICE_TOKEN`. Впиши обидва digest у поле `image` сервісів `services` в `env/<оточення>.tfvars`, задай решту змінних ECS і постав `enabled = true` потрібним сервісам з `desired_count = 0`. Виконай Plan/Apply і перевір прив’язку ECS Capacity Provider.
+4. У dynv6 додай CNAME `api-origin.<зона>` на вихід `alb_dns`. Коли запис резолвиться публічно і сертифікат має статус `Issued`, постав `desired_count = 1` у сервісі `backend`. Цей Apply запускає задачу ECS і додає `/api/*` до CloudFront. ASG використовує тільки Spot у трьох зонах доступності. За відсутності Spot у всіх трьох API може бути недоступний.
 
 Якщо старий `aws_route53_record.origin` уже є у state, HCP Plan покаже його видалення. Перевір, що чинний DNS-маршрут замінено, перед підтвердженням Apply.
 
 ## Власний HTTPS-домен для CloudFront
 
-CloudFront може використовувати сертифікат стороннього CA з глобального IAM certificate store. Це дозволяє підключити власний домен без ресурсу ACM в `us-east-1`.
+CloudFront бере сертифікати ACM лише з `us-east-1`, а акаунт, створений через новий «Sign up for AWS», працює тільки в одному регіоні (тут `eu-north-1`). Консоль ACM в `us-east-1` для нього закрита, але майстер CloudFront (Distribution → Domains → Add domain) сам створює там сертифікат і показує його ARN. Цей сертифікат живе поза Terraform, а Terraform лише передає його ARN у розподіл через глобальний API CloudFront.
 
-1. Випусти сертифікат RSA 2048 для `app.<зона>` у Let's Encrypt через DNS-01. Перевірочний TXT-запис створюється в dynv6.
-2. Завантаж сертифікат, ланцюжок і приватний ключ у IAM certificate store того самого AWS-акаунта. Шлях має починатися з `/cloudfront/` і закінчуватися `/`. У HCP передай тільки `ServerCertificateId` та ім’я хоста як HCL-змінну `frontend_domain`.
-
-   ```powershell
-   aws iam upload-server-certificate --server-certificate-name climatehealth-frontend --certificate-body file://cert.pem --certificate-chain file://chain.pem --private-key file://privkey.pem --path /cloudfront/climatehealth/ --query 'ServerCertificateMetadata.ServerCertificateId' --output text
-   ```
-
-   ```hcl
-   { hostname = "app.example.dynv6.net", iam_certificate_id = "EXAMPLECERTIFICATEID" }
-   ```
-
-3. Застосуй зміну в HCP і вкажи в dynv6 CNAME `app.<зона>` на вихід `cloudfront_domain`. Під час поновлення сертифіката завантаж новий сертифікат в IAM і онови ID у HCP. До підключення власного домену використовуй стандартний `cloudfront_domain`.
-
-[DNS у dynv6](https://dynv6.com/docs/apis) · [Перевірка ACM через DNS](https://docs.aws.amazon.com/acm/latest/userguide/dns-validation.html) · [Let's Encrypt DNS-01](https://letsencrypt.org/docs/challenge-types/#dns-01-challenge) · [Сертифікати IAM для CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-procedures.html) · [Пакети CA для RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html)
-
+1. У майстрі CloudFront додай `www.<зона>`, створи сертифікат на `*.<зона>` і скопіюй ARN. Майстер не завершуй (Cancel): alias і сертифікат прописує Terraform.
+2. Запис DNS-валідації для `<зона>` і `*.<зона>` той самий, що в сертифіката ALB, тож у dynv6 він уже є. ACM поновлює сертифікат сам, поки цей CNAME на місці.
+3. В `env/<оточення>.tfvars` вкажи `frontend_domain = { hostname = "www.<зона>", certificate_arn = "<ARN>" }`, виконай `plan` і `apply`.
+4. У dynv6 додай CNAME `www` на вихід `cloudfront_domain` з крапкою в кінці. Вершину зони (`<зона>` без префікса) на CloudFront не направити: dynv6 дозволяє там лише A і AAAA, а постійної IP-адреси CloudFront не має.

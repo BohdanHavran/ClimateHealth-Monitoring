@@ -6,11 +6,10 @@ output "artifact_bucket" { value = module.frontend.artifact_bucket }
 output "ecr_urls" { value = module.ecr.urls }
 output "database_endpoint" { value = module.database.host }
 output "alb_dns" { value = try(module.alb[0].dns, null) }
-output "ecs_cluster" { value = try(module.backend[0].cluster, null) }
-output "ecs_service" { value = try(module.backend[0].service, null) }
-output "backend_asg" { value = try(module.backend[0].asg_name, null) }
-output "task_definition_arn" { value = try(module.backend[0].task_definition_arn, null) }
-output "capacity_provider" { value = try(module.backend[0].capacity_provider, null) }
-output "acm_validation_records" {
-  value = [for o in try(aws_acm_certificate.origin[0].domain_validation_options, []) : { name = o.resource_record_name, type = o.resource_record_type, value = o.resource_record_value }]
-}
+output "ecs_cluster" { value = module.cluster.name }
+output "services" { value = { for key, s in module.service : key => s.name } }
+output "asg_names" { value = module.cluster.asg_names }
+output "task_definition_arns" { value = { for key, s in module.service : key => s.task_definition_arn } }
+output "capacity_providers" { value = module.cluster.capacity_providers }
+output "security_groups" { value = module.security.ids }
+output "acm_validation_records" { value = try(module.certificate[local.base_domain].validation_records, {}) }

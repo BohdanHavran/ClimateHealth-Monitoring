@@ -84,7 +84,7 @@ VARIABLE_PURPOSE = {
     "artifact_bucket_arn": "ARN artifact bucket з frontend output для scoped AI/DB backup S3 permissions.",
     "vpc_id": "Ідентифікатор VPC з networking output для SG або ALB target group.",
     "subnet_ids": "Список subnet IDs: ALBpublic pair або RDSprivate pair; EC2 MySQL бере першу private subnet.",
-    "certificate_arn": "Внутрішній ALB input: сертифікат ACM, яким керує root `certificate.tf`.",
+    "certificate_arn": "Внутрішній ALB input: сертифікат ACM з модуля `modules/acm-certificate`.",
     "origin_header": "Внутрішня sensitive копія root origin_verification_header для ALB або CloudFront; не окремий секрет.",
     "ecr_names": "Два імені ECR repositories, сформовані root; for_each keys відомі з inputs.",
     "region": "Child ECS awslogs region, переданий з root aws_region; не новий provider і не alias.",

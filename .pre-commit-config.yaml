@@ -1,0 +1,22 @@
+# Local hooks only, so no third-party revision is pinned here. Install once: pip install pre-commit && pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: terraform-fmt
+        name: terraform fmt
+        entry: terraform -chdir=infrastructure/terraform fmt -check -recursive -diff
+        language: system
+        files: ^infrastructure/terraform/.*\.(tf|tfvars)$
+        pass_filenames: false
+      - id: terraform-validate
+        name: terraform validate
+        entry: bash -c 'terraform -chdir=infrastructure/terraform init -backend=false -input=false >/dev/null && terraform -chdir=infrastructure/terraform validate'
+        language: system
+        files: ^infrastructure/terraform/.*\.tf$
+        pass_filenames: false
+      - id: tflint
+        name: tflint
+        entry: bash -c 'cd infrastructure/terraform && tflint --init && tflint --recursive'
+        language: system
+        files: ^infrastructure/terraform/.*\.tf$
+        pass_filenames: false

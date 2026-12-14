@@ -46,8 +46,9 @@ def main():
         children[:] = [name for name in children if name != ".terraform"]
         files.extend(Path(directory)/name for name in names if name.endswith(".tf"))
     assert files
-    assert {p.name for p in BASE.glob("*.tf")} == {"main.tf", "provider.tf", "variable.tf", "output.tf", "data.tf"}, "Unexpected root scaffold"
-    assert {p.name for p in BASE.iterdir() if p.is_dir() and p.name != ".terraform"} == {"modules"}, "Only modules may be nested under the active root"
+    assert {p.name for p in BASE.glob("*.tf")} == {"main.tf", "backend.tf", "provider.tf", "variable.tf", "output.tf", "data.tf"}, "Unexpected root scaffold"
+    assert {p.name for p in BASE.iterdir() if p.is_dir() and p.name != ".terraform"} == {"modules", "env"}, "Only modules and env may be nested under the active root"
+    assert {p.name for p in (BASE/"env").iterdir()} == {"dev.tfvars", "dev_be.config"}, "Unexpected environment files"
     provider=(BASE/"provider.tf").read_text(encoding="utf8")
     assert re.search(r'(?m)^\s*region\s*=\s*var\.aws_region\s*$', provider)
     assert 'version = "= 6.74.0"' in provider
@@ -59,16 +60,13 @@ def main():
     assert "region" not in variables and "account_id" not in variables
     assert "owner" not in variables and "aws_account_id" not in variables
     assert 'data "aws_caller_identity" "current"' in root_text
-    assert root_text.count("data.aws_caller_identity.current.account_id") == 5, "Preserve ACM/SSM/IAM checks and enforce provenance of both ECR images"
+    assert root_text.count("data.aws_caller_identity.current.account_id") == 2, "Preserve SSM/IAM checks and enforce provenance of service images"
     for name in ["aws_region", "environment"]:
         assert name in variables and not re.search(r'(?m)^\s*default\s*=',variables[name]), (name,"Must be an explicit HCP input")
-    assert re.search(r'\bdefault\s*=\s*false\b',variables["deploy_application"])
-    assert re.search(r'\bdefault\s*=\s*0\b',variables["backend_desired_count"])
-    assert re.search(r'\bdefault\s*=\s*1\b',variables["backend_max_instances"])
+    assert re.search(r'max\s*=\s*optional\(number,\s*1\)',variables["cluster"])
     assert not any(name.endswith("_provisioned") or name.endswith("_reviewed") for name in variables)
-    assert len(variables) == 15, "Update the approved root contract and HCP documentation together"
-    assert '^[A-Za-z0-9_-]{32,128}$' in variables["origin_verification_header"]
-    assert set(p.name for p in (BASE/"modules").iterdir() if p.is_dir()) == {"networking","ecr","frontend","mysql","alb","ecs-backend"}
+    assert len(variables) == 9, "Update the approved root contract and HCP documentation together"
+    assert set(p.name for p in (BASE/"modules").iterdir() if p.is_dir()) == {"networking","acm-certificate","ecr","frontend","mysql","alb","ecs-cluster","ecs-service","service-discovery","private-tls","security-groups"}
     workflow=(ROOT/".github/workflows/terraform-ci.yml").read_text(encoding="utf8")
     assert "python scripts/check_infrastructure_sources.py" in workflow
     assert "infrastructure/terraform/aws" not in workflow
@@ -78,12 +76,12 @@ def main():
     assert all(f"`{name}`" in hcp for name in variables), "HCP variable inventory incomplete"
     for p in files:
         text=p.read_text(encoding="utf8");balanced(text)
-        assert not re.search(r'\bbackend\s+"',text),"HCP state only"
+        assert p.name == "backend.tf" or not re.search(r'\bbackend\s+"',text),"Only backend.tf may configure the backend"
         assert not re.search(r'(?m)^\s*cloud\s*\{',text),"VCS-only root has no cloud block"
         assert not re.search(r'source\s*=\s*"(?:[A-Za-z]:|/|\\)',text),"Absolute module source"
     main=(BASE/"main.tf").read_text(encoding="utf8")
     modules=dict(re.findall(r'module\s+"([^"\n]+)"\s*\{(.*?)^\}',main,re.M|re.S))
-    assert len(modules)==6
+    assert len(modules)==11
     outputs={}
     for name,body in modules.items():
         source=re.search(r'source\s*=\s*"([^"\n]+)"',body).group(1)
