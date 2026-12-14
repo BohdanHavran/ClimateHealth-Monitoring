@@ -75,10 +75,12 @@ def main():
     assert "auto-approve" not in workflow and "upload-artifact" not in workflow, "Never auto-apply or publish a plan file"
     assert all(re.search(r"@[0-9a-f]{40}\b", line) for line in re.findall(r"uses:\s*(\S+)", workflow)), "Pin every action by commit SHA"
     assert "infrastructure/terraform/aws" not in workflow
-    hcp=(ROOT/"docs/HCP_TERRAFORM.md").read_text(encoding="utf8")
-    assert "infrastructure/terraform/aws" not in hcp
-    assert "/infrastructure/terraform/**" in hcp
-    assert all(f"`{name}`" in hcp for name in variables), "HCP variable inventory incomplete"
+    # docs/ is git-ignored local documentation, so CI checks it only where it exists.
+    if (ROOT/"docs/HCP_TERRAFORM.md").exists():
+        hcp=(ROOT/"docs/HCP_TERRAFORM.md").read_text(encoding="utf8")
+        assert "infrastructure/terraform/aws" not in hcp
+        assert "/infrastructure/terraform/**" in hcp
+        assert all(f"`{name}`" in hcp for name in variables), "HCP variable inventory incomplete"
     for p in files:
         text=p.read_text(encoding="utf8");balanced(text)
         assert p.name == "backend.tf" or not re.search(r'\bbackend\s+"',text),"Only backend.tf may configure the backend"
@@ -111,9 +113,12 @@ def main():
             assert conditions["app.terraform.io:aud"]=="aws.workload.identity"
             assert "*" not in conditions["app.terraform.io:sub"]
             assert conditions["app.terraform.io:sub"].endswith(":plan" if "-plan-" in p.name else ":apply")
-    with (ROOT/"docs/reports/aws-architecture-cost-matrix.csv").open(encoding="utf8",newline="") as f:
-        rows=list(csv.DictReader(f))
-    assert len(rows)==4800
+    matrix=ROOT/"docs/reports/aws-architecture-cost-matrix.csv"
+    rows=[]
+    if matrix.exists():
+        with matrix.open(encoding="utf8",newline="") as f:
+            rows=list(csv.DictReader(f))
+        assert len(rows)==4800
     costs=["backend_compute","backend_ebs","backend_ipv4","alb_hourly_lcu_ipv4","mysql_compute","mysql_storage","rds_managed_secret","ai_compute","ai_ebs","s3_storage_requests","cloudfront_delivery","cloudfront_functions","ecr_5gb","cloudwatch","snapshots_10gb","dns_reserve","non_cdn_transfer","network","deployment_surge"]
     for row in rows:
         total=sum(float(row[k]) for k in costs)
