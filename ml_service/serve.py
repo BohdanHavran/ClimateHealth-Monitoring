@@ -1,7 +1,9 @@
-"""Container entry point: uvicorn, with a self-issued certificate when ML_TLS_DIR is set.
+"""Container entry point: uvicorn over TLS when a certificate is configured.
 
-The private key is created at every start and stays in this container's temporary
-directory. Only the certificate goes to ML_TLS_DIR, a volume the Backend reads.
+In AWS, Terraform issues the pair and passes it as ML_TLS_CERT_PEM and ML_TLS_KEY_PEM;
+the key is written to an owner-only file in this container's temporary directory.
+Without them, ML_TLS_DIR makes the container issue its own certificate at every start
+and put only that certificate in the shared volume the Backend reads (CI smoke test).
 """
 
 import os
