@@ -68,7 +68,7 @@ services = {
     type    = "external"
     enabled = true
     # tag 2d4c0f88b4311ec4c83e592bf1077bbd2aa6a6dd
-    image = "271825827351.dkr.ecr.eu-north-1.amazonaws.com/climatehealth-dev-backend:48d67072fe770090fd7e2498d8b95c4e123fe790"
+    image = "271825827351.dkr.ecr.eu-north-1.amazonaws.com/climatehealth-dev-backend:82633be0c778923c8608f174f951af9f08a852be"
 
     cpu           = 256
     memory        = 1024
@@ -129,7 +129,7 @@ services = {
   ml = {
     type    = "internal"
     enabled = true
-    image   = "271825827351.dkr.ecr.eu-north-1.amazonaws.com/climatehealth-dev-ml:cfbe02111b20ae1607cc68c29a0d5f2693fedaeb"
+    image   = "271825827351.dkr.ecr.eu-north-1.amazonaws.com/climatehealth-dev-ml:82633be0c778923c8608f174f951af9f08a852be"
 
     cpu           = 256
     memory        = 512
