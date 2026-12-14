@@ -35,9 +35,15 @@ class MonitoringTests(unittest.TestCase):
         sql,params = cursor.execute.call_args.args
         self.assertTrue(sql.startswith('SELECT '))
         self.assertNotIn('Lviv',sql)
-        self.assertEqual(params,('%Lviv%','%Lviv%',3))
+        self.assertEqual(params,('%Lviv%',)*4+(3,))
         ClimateRepository(self.connection).search_places('a%_=',3)
         self.assertEqual(cursor.execute.call_args.args[1][0],'%a=%=_==%')
+        # Cyrillic input finds the Latin GeoNames names, in both romanization styles.
+        for query, spellings in (('Львів',{'%lviv%'}), ('Вінниця',{'%vinnytsia%','%vinnytsya%'}),
+                                 ("Знам'янка",{'%znamianka%','%znamyanka%'}),
+                                 ('Кропивницький',{'%kropyvnytskyi%','%kropyvnytskyy%'})):
+            ClimateRepository(self.connection).search_places(query,3)
+            self.assertEqual(set(cursor.execute.call_args.args[1][:4]),spellings)
 
     def test_invalid_search_and_coordinates_never_call_db(self):
         for path in ('places/search?q=a','places/search?q=Lviv&limit=21',
