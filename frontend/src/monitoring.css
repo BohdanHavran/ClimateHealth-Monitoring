@@ -58,3 +58,4 @@ summary { cursor:pointer; padding-block:.5rem; min-height:44px; }
  .selected-place button { width:100%; }
  .leaflet-map { height:360px; }
 }
+.hri-level { margin:-1rem 0 1rem; font-size:1rem; }
