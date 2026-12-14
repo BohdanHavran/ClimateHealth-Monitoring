@@ -69,6 +69,11 @@ def main():
     assert set(p.name for p in (BASE/"modules").iterdir() if p.is_dir()) == {"networking","acm-certificate","ecr","frontend","mysql","alb","ecs-cluster","ecs-service","service-discovery","private-tls","security-groups"}
     workflow=(ROOT/".github/workflows/terraform-ci.yml").read_text(encoding="utf8")
     assert "python scripts/check_infrastructure_sources.py" in workflow
+    # Apply only by hand on main, after the environment gate, from a plan that matches the reviewed one.
+    assert "github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/main'" in workflow
+    assert "environment: aws-dev" in workflow and '[[ "$NOW" == "$REVIEWED" ]]' in workflow
+    assert "auto-approve" not in workflow and "upload-artifact" not in workflow, "Never auto-apply or publish a plan file"
+    assert all(re.search(r"@[0-9a-f]{40}\b", line) for line in re.findall(r"uses:\s*(\S+)", workflow)), "Pin every action by commit SHA"
     assert "infrastructure/terraform/aws" not in workflow
     hcp=(ROOT/"docs/HCP_TERRAFORM.md").read_text(encoding="utf8")
     assert "infrastructure/terraform/aws" not in hcp
