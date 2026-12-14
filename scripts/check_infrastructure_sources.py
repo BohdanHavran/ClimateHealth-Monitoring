@@ -60,12 +60,12 @@ def main():
     assert "region" not in variables and "account_id" not in variables
     assert "owner" not in variables and "aws_account_id" not in variables
     assert 'data "aws_caller_identity" "current"' in root_text
-    assert root_text.count("data.aws_caller_identity.current.account_id") == 2, "Preserve SSM/IAM checks and enforce provenance of service images"
+    assert root_text.count("data.aws_caller_identity.current.account_id") == 1, "Enforce provenance of service images"
     for name in ["aws_region", "environment"]:
         assert name in variables and not re.search(r'(?m)^\s*default\s*=',variables[name]), (name,"Must be an explicit HCP input")
     assert re.search(r'max\s*=\s*optional\(number,\s*1\)',variables["cluster"])
     assert not any(name.endswith("_provisioned") or name.endswith("_reviewed") for name in variables)
-    assert len(variables) == 9, "Update the approved root contract and HCP documentation together"
+    assert len(variables) == 8, "Update the approved root contract and HCP documentation together"
     assert set(p.name for p in (BASE/"modules").iterdir() if p.is_dir()) == {"networking","acm-certificate","ecr","frontend","mysql","alb","ecs-cluster","ecs-service","service-discovery","private-tls","security-groups"}
     workflow=(ROOT/".github/workflows/terraform-ci.yml").read_text(encoding="utf8")
     assert "python scripts/check_infrastructure_sources.py" in workflow

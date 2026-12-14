@@ -62,13 +62,13 @@ alb = {
 # (bridge, needs host_port); on Fargate every service gets its own interface and a public IP (no NAT in this VPC).
 # security_group: rules of the service's group. A security_group peer (alb, hosts, database, a service key) is written
 # once, as egress of the caller; the callee gets the ingress. Rules to a disabled service are skipped.
-# image is a digest: <account>.dkr.ecr.<region>.amazonaws.com/climatehealth-dev-<key>@sha256:<digest>.
+# image: <account>.dkr.ecr.<region>.amazonaws.com/climatehealth-dev-<key>@sha256:<digest> or :<commit SHA> (the repositories are IMMUTABLE).
 services = {
   backend = {
     type    = "external"
     enabled = true
-    # tag 29086fcb39b0b2925feba09103aa4e4cc9367f2b
-    image = "271825827351.dkr.ecr.eu-north-1.amazonaws.com/climatehealth-dev-backend@sha256:e462ff630e9f41b37c2d7b2f1fe16a613736d1d2e17f82af4417f082c565c8df"
+    # tag 2d4c0f88b4311ec4c83e592bf1077bbd2aa6a6dd
+    image = "271825827351.dkr.ecr.eu-north-1.amazonaws.com/climatehealth-dev-backend:2d4c0f88b4311ec4c83e592bf1077bbd2aa6a6dd"
 
     cpu           = 256
     memory        = 1024
@@ -91,7 +91,7 @@ services = {
       ML_SERVICE_URL          = "https://{ml_host}:8001"
       ML_SERVICE_ALLOWED_HOST = "{ml_host}"
     }
-    secrets     = ["DB_USER", "DB_PASS"] # add "ML_SERVICE_TOKEN" when ml is enabled
+    secrets     = ["DB_USER", "DB_PASS", "ML_SERVICE_TOKEN"]
     private_tls = "client"
 
     health_check = {
@@ -128,12 +128,12 @@ services = {
 
   ml = {
     type    = "internal"
-    enabled = false
-    image   = null
+    enabled = true
+    image   = "271825827351.dkr.ecr.eu-north-1.amazonaws.com/climatehealth-dev-ml:2d4c0f88b4311ec4c83e592bf1077bbd2aa6a6dd"
 
     cpu           = 256
     memory        = 512
-    desired_count = 0
+    desired_count = 1
 
     container_port = 8001
     secrets        = ["ML_SERVICE_TOKEN"]

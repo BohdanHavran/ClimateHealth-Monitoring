@@ -128,17 +128,18 @@ variable "services" {
     security_group: rules of the service's group (its own in awsvpc, the hosts group in bridge). security_group peers name
           alb, hosts, database or another service key.
     alb_target_group.dns_name: the first label of the host name the listener rule matches, e.g. "api" for api.<domain>.
-    enabled: false leaves the service out. image: digest from this environment's ECR repository.
-    secrets: DB_USER, DB_PASS (RDS-managed secret) or names from runtime_secret_arns.
+    enabled: false leaves the service out. image: digest or commit-SHA tag from this environment's ECR repository.
+    secrets: DB_USER, DB_PASS (RDS-managed secret) or ML_SERVICE_TOKEN (SSM parameter Terraform generates).
     private_tls: "server" or "client" for the Terraform-issued ML certificate.
     force_new_deployment: true restarts the service's tasks on every apply, even when nothing changed.
     environment values may use {db_host}, {region}, {ml_host}.
   EOT
   validation {
     condition = alltrue([for key, s in var.services :
-      s.image == null ? !s.enabled : (can(regex("@sha256:[a-f0-9]{64}$", s.image)) && startswith(s.image, "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.aws_region}.amazonaws.com/${local.name}-${coalesce(s.repository, key)}@sha256:"))
+      # A commit-SHA tag is as fixed as a digest here: the ECR repositories are IMMUTABLE (modules/ecr).
+      s.image == null ? !s.enabled : can(regex("^(@sha256:[a-f0-9]{64}|:[a-f0-9]{40})$", trimprefix(s.image, "${data.aws_caller_identity.current.account_id}.dkr.ecr.${var.aws_region}.amazonaws.com/${local.name}-${coalesce(s.repository, key)}")))
     ])
-    error_message = "Each image must be an immutable digest from this account, region and environment's ECR repository of that service."
+    error_message = "Each image must come from this account, region and environment's ECR repository of that service, as @sha256:<digest> or :<40-hex commit SHA> tag."
   }
   validation {
     condition = alltrue([for s in values(var.services) :
@@ -157,6 +158,10 @@ variable "services" {
   validation {
     condition     = alltrue([for s in values(var.services) : (s.desired_count == 0 || s.enabled) && (s.private_tls == null || contains(["server", "client"], coalesce(s.private_tls, "client")))])
     error_message = "Use private_tls server or client, and keep desired_count 0 while the service is disabled."
+  }
+  validation {
+    condition     = alltrue([for s in values(var.services) : alltrue([for n in s.secrets : contains(["DB_USER", "DB_PASS", "ML_SERVICE_TOKEN"], n)])])
+    error_message = "secrets may name only DB_USER, DB_PASS and ML_SERVICE_TOKEN."
   }
 }
 variable "origin_hostname" {
@@ -182,14 +187,5 @@ variable "frontend_domain" {
       can(regex("^arn:aws:acm:us-east-1:[0-9]{12}:certificate/[0-9a-f-]+$", var.frontend_domain.certificate_arn))
     )
     error_message = "Provide a lowercase frontend hostname distinct from the ALB origin and an ACM certificate ARN from us-east-1 (CloudFront accepts no other Region)."
-  }
-}
-variable "runtime_secret_arns" {
-  type        = map(string)
-  default     = {}
-  description = "SSM ARN of the shared ML_SERVICE_TOKEN, never secret values. DB_USER and DB_PASS come from the RDS-managed Secrets Manager secret."
-  validation {
-    condition     = alltrue([for key, arn in var.runtime_secret_arns : contains(["ML_SERVICE_TOKEN"], key) && startswith(arn, "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/") && can(regex("^arn:aws:ssm:[a-z0-9-]+:[0-9]{12}:parameter/[A-Za-z0-9_./-]+$", arn))])
-    error_message = "Only the ML_SERVICE_TOKEN SSM parameter ARN in the selected account/region are accepted."
   }
 }

@@ -30,10 +30,10 @@ variable "region" {
 
 variable "image" {
   type        = string
-  description = "Container image reference, pinned by digest."
+  description = "Container image reference, pinned by digest or by a commit-SHA tag of an immutable repository."
   validation {
-    condition     = can(regex("@sha256:[a-f0-9]{64}$", var.image))
-    error_message = "Pin the image by digest: repository@sha256:<64 hex characters>."
+    condition     = can(regex("(@sha256:[a-f0-9]{64}|:[a-f0-9]{40})$", var.image))
+    error_message = "Pin the image: repository@sha256:<64 hex characters> or repository:<40-hex commit SHA>."
   }
 }
 

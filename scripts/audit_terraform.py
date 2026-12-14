@@ -217,8 +217,8 @@ def build(base=BASE):
         addresses = []
         if kind == "resource":
             addresses = [(".".join(labels), kind, b["attrs"])]
-        elif kind == "data":
-            addresses = [("data." + ".".join(labels), kind, b["attrs"])]
+        elif kind in ("data", "ephemeral"):
+            addresses = [(kind + "." + ".".join(labels), kind, b["attrs"])]
         elif kind in ("variable", "output", "module", "provider"):
             prefix = "var" if kind == "variable" else kind
             addresses = [(prefix + "." + labels[0], kind, b["attrs"])]

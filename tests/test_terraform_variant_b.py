@@ -50,7 +50,7 @@ class TerraformVariantBTests(unittest.TestCase):
         self.assertNotIn('name_suffix', self.variables)
 
     def test_one_small_root_without_speculative_ai_or_creation_flags(self):
-        self.assertEqual(len(self.variables), 9)
+        self.assertEqual(len(self.variables), 8)
         self.assertEqual({name for name,b in self.variables.items() if 'default' not in b['attrs']}, {'environment','aws_region'})
         self.assertFalse(any(n.endswith('_provisioned') or n.endswith('_reviewed') for n in self.variables))
         self.assertFalse({'owner','aws_account_id','ai','database_mode','mysql_ami_id'} & self.variables.keys())
@@ -128,10 +128,14 @@ class TerraformVariantBTests(unittest.TestCase):
         found=self.services()
         self.assertIn('secrets = ["ML_SERVICE_TOKEN"]',found['ml'])
         self.assertNotIn('DB_',found['ml'])
-        self.assertIn('secrets = ["DB_USER", "DB_PASS"]',found['backend'])
+        self.assertIn('secrets = ["DB_USER", "DB_PASS", "ML_SERVICE_TOKEN"]',found['backend'])
         self.assertIn('DB_PASS = "${module.database.master_secret_arn}:password::"',squash((BASE/'main.tf').read_text(encoding='utf8')))
-        body=self.variables['runtime_secret_arns']['body']
-        self.assertIn('contains(["ML_SERVICE_TOKEN"], key)',body)
+        root=squash((BASE/'main.tf').read_text(encoding='utf8'))
+        # Terraform owns the token, and keeps its value out of plan and state.
+        self.assertIn('ML_SERVICE_TOKEN = aws_ssm_parameter.ml_token[0].arn',root)
+        self.assertIn('ephemeral "aws_secretsmanager_random_password" "ml_token"',root)
+        self.assertIn('value_wo = ephemeral.aws_secretsmanager_random_password.ml_token[0].random_password',root)
+        self.assertNotIn('runtime_secret_arns',root+(BASE/'variable.tf').read_text(encoding='utf8'))
 
     def test_task_memory_fits_beside_the_reserved_host_memory(self):
         total=sum(int(re.search(r'\bmemory = (\d+)',text)[1]) for text in self.services().values())
@@ -147,8 +151,9 @@ class TerraformVariantBTests(unittest.TestCase):
         self.assertIn('Resource = var.repository_arns',(BASE/'modules/ecs-service/main.tf').read_text())
         body=self.variables['services']['body']
         self.assertIn('s.image == null ? !s.enabled',body)
-        self.assertIn('@sha256:[a-f0-9]{64}$',body)
-        self.assertIn('${local.name}-${coalesce(s.repository, key)}@sha256:',body)
+        self.assertIn('"^(@sha256:[a-f0-9]{64}|:[a-f0-9]{40})$"',body)
+        self.assertIn('amazonaws.com/${local.name}-${coalesce(s.repository, key)}")',body)
+        self.assertIn('image_tag_mutability = "IMMUTABLE"',(BASE/'modules/ecr/main.tf').read_text(encoding='utf8'))
 
     def test_strict_origin_and_private_network_contracts(self):
         alb=(BASE/'modules/alb/main.tf').read_text()
