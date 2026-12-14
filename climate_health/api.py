@@ -51,7 +51,14 @@ def create_api(get_connection, weather_provider=None):
 
     @api.errorhandler(Exception)
     def dependency_error(error):
-        current_app.logger.warning("Versioned API dependency unavailable")
+        # Types only: messages may carry database hosts or upstream URLs.
+        cause = error.__cause__ or error.__context__
+        current_app.logger.warning(
+            "Versioned API dependency unavailable: %s %s (cause: %s)",
+            request.path,
+            type(error).__name__,
+            type(cause).__name__ if cause else "none",
+        )
         return failure("dependency_unavailable", "Сервіс тимчасово недоступний", 503)
 
     @api.get("/status")

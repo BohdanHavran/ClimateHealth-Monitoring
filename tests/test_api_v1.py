@@ -73,7 +73,10 @@ class APITests(unittest.TestCase):
         result = self.client.get('/api/v1/observations')
         self.assertEqual(result.json['data'], [])
         self.connect.side_effect = RuntimeError('private details')
-        result = self.client.get('/api/v1/observations')
+        with self.assertLogs(level='WARNING') as logs:
+            result = self.client.get('/api/v1/observations')
+        self.assertIn('/api/v1/observations RuntimeError', logs.output[0])
+        self.assertNotIn('private details', logs.output[0])
         self.assertEqual(result.status_code, 503)
         self.assertNotIn('private details', result.get_data(as_text=True))
 
