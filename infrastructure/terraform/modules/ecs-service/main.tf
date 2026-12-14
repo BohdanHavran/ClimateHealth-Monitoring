@@ -153,8 +153,9 @@ resource "aws_service_discovery_service" "this" {
     }
   }
 
-  # ECS reports task health; AWS fixes the failure threshold at 1.
-  health_check_custom_config {}
+  # No health_check_custom_config: an empty block is never stored by AWS, so the provider plans a replacement
+  # on every run, and the replacement fails while ECS has the ML task registered (terraform-provider-aws #35559).
+  # ECS still registers and deregisters tasks as they start and stop.
 }
 
 resource "aws_ecs_service" "this" {
