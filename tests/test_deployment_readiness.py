@@ -119,7 +119,7 @@ class DeploymentReadinessTests(unittest.TestCase):
         self.assertIn('**/__pycache__', (ROOT/'.dockerignore').read_text().splitlines())
         ml = self.allowlist('infrastructure/docker/ml.Dockerfile.dockerignore')
         self.assertTrue(all((ROOT/p).is_file() for p in ml), 'Only existing files, no directories or globs')
-        self.assertIn('models/weather_mlp_v1.npz', ml)
+        self.assertIn('models/weather_mlp_v2.npz', ml)
         copied = [
             source.rstrip('/')
             for line in (ROOT/'infrastructure/docker/ml.Dockerfile').read_text().splitlines()

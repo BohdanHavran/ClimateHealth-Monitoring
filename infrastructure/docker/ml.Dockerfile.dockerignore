@@ -8,4 +8,4 @@
 !ml_service/serve.py
 !ml_pipeline/__init__.py
 !ml_pipeline/weather_forecast.py
-!models/weather_mlp_v1.npz
+!models/weather_mlp_v2.npz

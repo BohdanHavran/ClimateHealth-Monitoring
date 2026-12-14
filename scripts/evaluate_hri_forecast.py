@@ -31,9 +31,9 @@ from ml_pipeline.weather_forecast import (  # noqa: E402
     predict_change,
 )
 
-REPORT = ROOT / "experiments" / "hri_forecast_v1_metrics.json"
-INTERVAL = ROOT / "climate_health" / "hri_interval_v1.json"
-FIGURES = ROOT / "experiments" / "figures"
+REPORT = ROOT / "experiments" / "hri_forecast_v2_metrics.json"
+INTERVAL = ROOT / "climate_health" / "hri_interval_v2.json"
+FIGURES = train_script.FIGURES
 LEVEL = 0.9
 # Fuzzy domain in the weather column order: temperature, humidity, solar.
 LOW, HIGH = np.array([-5.0, 30.0, 60.0]), np.array([35.0, 100.0, 300.0])
@@ -76,18 +76,18 @@ def direct_mlp(seed, x_train, y_train, x_valid, y_valid):
         random_state=seed,
     )
     shuffle = np.random.default_rng(seed)
-    best, best_loss, stale = None, np.inf, 0
-    for _ in range(150):
+    best, best_loss, best_epoch, stale = None, np.inf, 0, 0
+    for epoch in range(1, 151):
         order = shuffle.permutation(len(x_train))
         model.partial_fit(x_train[order], y_train[order])
         loss = float(np.mean((model.predict(x_valid) - y_valid) ** 2))
         if loss < best_loss - 1e-5:
-            best, best_loss, stale = copy.deepcopy(model), loss, 0
+            best, best_loss, best_epoch, stale = copy.deepcopy(model), loss, epoch, 0
         else:
             stale += 1
             if stale >= 15:
                 break
-    return best, best_loss
+    return best, best_loss, best_epoch
 
 
 def plot_membership():
@@ -181,19 +181,27 @@ def main():
     train = np.array([t <= train_script.TRAIN_END for t in targets])
     valid = np.array([train_script.TRAIN_END < t <= train_script.VALID_END for t in targets])
     test = np.array([t > train_script.VALID_END for t in targets])
+    fit = train | valid  # the deployed model and every alternative are refit on 2015-2023
     season = np.array([season_of(t) for t in targets])
 
     with np.load(MODEL_PATH, allow_pickle=False) as data:
         weights = {k: data[k] for k in data.files if k != "info"}
-    xs = (x - x[train].mean(0)) / x[train].std(0)
+    with np.load(train_script.SELECTION_PATH, allow_pickle=False) as data:
+        selection = {k: data[k] for k in data.files}
+    ridge_alpha = json.loads(train_script.REPORT.read_text(encoding="utf-8"))["ridge_alpha"]
+    xs = (x - x[fit].mean(0)) / x[fit].std(0)
     change = (y - last - weights["y_mean"]) / weights["y_scale"]
-    ridge = Ridge(alpha=1.0).fit(xs[train], change[train])
+    ridge = Ridge(alpha=ridge_alpha).fit(xs[fit], change[fit])
     weather = {
         "persistence": last,
-        "climatology": train_script.climatology(cities, targets, names),
+        "climatology": train_script.climatology(
+            cities, targets, names, until=train_script.VALID_END
+        ),
         "ridge": clip_physical(last + ridge.predict(xs) * weights["y_scale"] + weights["y_mean"]),
         "mlp": clip_physical(last + predict_change(weights, x)),
     }
+    # 2023 residuals come from the train-only selection model, so the calibration year is unseen.
+    calibration_weather = clip_physical(last + predict_change(selection, x))
     truth = hri(y)
     # The batch evaluation must match the application function.
     for i in range(0, 200, 20):
@@ -204,22 +212,28 @@ def main():
     # Direct alternative: learn the change of the index itself from the same features.
     hri_last = forecasts["persistence"]
     delta = truth - hri_last
-    scale = delta[train].std()
+    # Selection on 2023 with train-only scaling, then a refit on 2015-2023 (as for the weather MLP).
+    sel_xs = (x - x[train].mean(0)) / x[train].std(0)
+    sel_scale = delta[train].std()
     runs = [
-        direct_mlp(seed, xs[train], delta[train] / scale, xs[valid], delta[valid] / scale)
+        (*direct_mlp(seed, sel_xs[train], delta[train] / sel_scale, sel_xs[valid], delta[valid] / sel_scale), seed)
         for seed in train_script.SEEDS
     ]
-    model, _ = min(runs, key=lambda run: run[1])
+    _, _, epochs, seed = min(runs, key=lambda run: run[1])
+    scale = delta[fit].std()
+    model = train_script.fit_epochs(seed, xs[fit], delta[fit] / scale, epochs)
     forecasts["direct_mlp"] = np.clip(hri_last + model.predict(xs) * scale, 0, 1)
-    direct_ridge = Ridge(alpha=1.0).fit(xs[train], delta[train])
+    direct_ridge = Ridge(alpha=1.0).fit(xs[fit], delta[fit])
     forecasts["direct_ridge"] = np.clip(hri_last + direct_ridge.predict(xs), 0, 1)
 
     clipped = np.any((y < LOW) | (y > HIGH), axis=1)
     report = {
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "model_version": WeatherModel().version,
         "medical_validation": False,
-        "examples": {"validation": int(valid.sum()), "test": int(test.sum())},
-        "validation": {k: metrics(truth[valid], v[valid]) for k, v in forecasts.items()},
+        "protocol": "all methods refit on 2015-2023; no validation metrics, 2023 is in their fit. "
+        "Interval calibration uses 2023 residuals of the train-only selection model.",
+        "examples": {"calibration": int(valid.sum()), "test": int(test.sum())},
         "test": {k: metrics(truth[test], v[test]) for k, v in forecasts.items()},
         "test_by_season": {
             s: {
@@ -236,7 +250,8 @@ def main():
     }
 
     # Split conformal intervals for the deployed pipeline (weather MLP -> fuzzy rules).
-    residual = np.abs(truth - forecasts["mlp"])
+    residual = np.zeros(len(truth))
+    residual[valid] = np.abs(truth[valid] - hri(calibration_weather[valid]))
     global_q = conformal_quantile(residual[valid], LEVEL)
     seasonal_q = {s: conformal_quantile(residual[valid & (season == s)], LEVEL) for s in SEASONS}
     year = np.array([t.year for t in targets])
@@ -266,7 +281,8 @@ def main():
         }
     report["interval"] = {
         "nominal_level": LEVEL,
-        "method": "split conformal, absolute residuals, calibration on 2023",
+        "method": "split conformal, absolute residuals of the train-only selection model on 2023, "
+        "applied to the model refit on 2015-2023",
         "global_quantile": round(global_q, 5),
         "seasonal_quantiles": {s: round(q, 5) for s, q in seasonal_q.items()},
         "test": intervals,
@@ -289,7 +305,7 @@ def main():
     plot_results(report, intervals)
     plot_membership()
     plot_surface()
-    print(json.dumps({k: report[k] for k in ("validation", "test", "test_by_season", "interval")}))
+    print(json.dumps({k: report[k] for k in ("test", "test_by_season", "interval")}))
 
 
 if __name__ == "__main__":

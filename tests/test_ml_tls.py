@@ -12,9 +12,9 @@ from unittest.mock import patch
 
 import uvicorn
 
-from climate_health.ml_client import MLClient
+from climate_health.ml_client import MLClient, ca_file_from_pem
 from ml_service.app import app
-from ml_service.serve import check, write_tls_pair
+from ml_service.serve import check, write_provided_pair, write_tls_pair
 from test_weather_forecast import history
 
 TOKEN = "synthetic-test-only"
@@ -81,6 +81,25 @@ class MLServiceTLSTests(unittest.TestCase):
     def test_private_key_never_reaches_the_shared_directory(self):
         self.assertEqual([p.name for p in Path(self.ca_dir).iterdir()], ["ca.crt"])
         self.assertNotIn(b"PRIVATE KEY", self.ca.read_bytes())
+
+    def test_certificate_issued_by_terraform_is_written_and_trusted_from_pem(self):
+        cert_text = self.ca.read_text()
+        with tempfile.TemporaryDirectory() as directory:
+            cert_path, key_path = write_provided_pair(cert_text, "KEY-PEM", directory)
+            self.assertEqual(cert_path.read_text(), cert_text)
+            self.assertEqual(key_path.read_text(), "KEY-PEM")
+            if os.name == "posix":
+                self.assertEqual(key_path.stat().st_mode & 0o777, 0o600)
+        with patch.dict(os.environ, {"ML_TLS_CA_PEM": cert_text}):
+            client = MLClient(f"https://localhost:{self.port}", TOKEN, allowed_host="localhost")
+            # A client per request must not leave a new file in the small /tmp each time.
+            self.assertEqual(MLClient().ca_file, client.ca_file)
+        self.addCleanup(ca_file_from_pem.cache_clear)
+        self.addCleanup(os.remove, client.ca_file)
+        result, reason = client.forecast({"lat": 49.84, "lon": 24.03, "history": history()})
+        self.assertIsNone(reason)
+        self.assertEqual(result["target_date"], "2026-01-09")
+        check(None, self.port, ca_pem=cert_text)
 
 
 if __name__ == "__main__":

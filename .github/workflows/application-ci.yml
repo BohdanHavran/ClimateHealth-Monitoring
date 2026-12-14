@@ -192,8 +192,7 @@ jobs:
           ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
           REGISTRY="$ACCOUNT_ID.dkr.ecr.eu-north-1.amazonaws.com"
           aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
-          # shortcut: the ML repository is created by the next HCP Apply; add `ml` here once it exists.
-          for component in backend; do
+          for component in backend ml; do
             REPOSITORY="climatehealth-dev-$component"
             # Tags are immutable: a rerun keeps the image already published for this commit.
             if ! aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$GITHUB_SHA" > /dev/null 2>&1; then

@@ -1,9 +1,11 @@
 """Backend-to-ML boundary: health prediction stays unavailable, weather forecast is real."""
 
 from datetime import date
+from functools import lru_cache
 from urllib.parse import urlsplit
 import os
 import math
+import tempfile
 from pathlib import Path
 
 import requests
@@ -12,6 +14,15 @@ from ml_contract import evaluate_unavailable_request
 from .validation import finite_number
 
 FORECAST_BOUNDS = {"avg_temp": (-100, 70), "humidity": (0, 100), "solar": (0, 1600)}
+
+
+@lru_cache(maxsize=4)
+def ca_file_from_pem(ca_pem):
+    """requests verifies against a file path, so the PEM from Terraform goes to a temp file.
+    Cached: a client is built per request, and /tmp is a small tmpfs."""
+    with tempfile.NamedTemporaryFile("w", suffix=".crt", delete=False) as handle:
+        handle.write(ca_pem)
+    return handle.name
 
 
 class MLClient:
@@ -23,6 +34,9 @@ class MLClient:
             allowed_host if allowed_host is not None else os.getenv("ML_SERVICE_ALLOWED_HOST")
         )
         self.ca_file = ca_file if ca_file is not None else os.getenv("ML_TLS_CA_FILE")
+        ca_pem = os.getenv("ML_TLS_CA_PEM")
+        if not self.ca_file and ca_pem:
+            self.ca_file = ca_file_from_pem(ca_pem)
 
     def _post(self, path, payload):
         """Send to the configured private service; return (response, None) or (None, reason)."""

@@ -1,0 +1,160 @@
+{
+  "created_at": "2026-12-14T01:26:41+00:00",
+  "model_version": "weather-mlp-v2+6fa21582af0f",
+  "medical_validation": false,
+  "protocol": "all methods refit on 2015-2023; no validation metrics, 2023 is in their fit. Interval calibration uses 2023 residuals of the train-only selection model.",
+  "examples": {
+    "calibration": 3650,
+    "test": 10780
+  },
+  "test": {
+    "persistence": {
+      "mae": 0.07888,
+      "rmse": 0.13077,
+      "level_accuracy": 0.8031
+    },
+    "climatology": {
+      "mae": 0.08847,
+      "rmse": 0.14176,
+      "level_accuracy": 0.771
+    },
+    "ridge": {
+      "mae": 0.07651,
+      "rmse": 0.12509,
+      "level_accuracy": 0.8058
+    },
+    "mlp": {
+      "mae": 0.07775,
+      "rmse": 0.1268,
+      "level_accuracy": 0.8002
+    },
+    "direct_mlp": {
+      "mae": 0.08216,
+      "rmse": 0.11766,
+      "level_accuracy": 0.8148
+    },
+    "direct_ridge": {
+      "mae": 0.08574,
+      "rmse": 0.12635,
+      "level_accuracy": 0.8134
+    }
+  },
+  "test_by_season": {
+    "winter": {
+      "examples": 2530,
+      "clipped_share": 0.8063,
+      "mae": {
+        "persistence": 0.03055,
+        "climatology": 0.02567,
+        "ridge": 0.02522,
+        "mlp": 0.02513,
+        "direct_mlp": 0.03279,
+        "direct_ridge": 0.0483
+      }
+    },
+    "spring": {
+      "examples": 2760,
+      "clipped_share": 0.1207,
+      "mae": {
+        "persistence": 0.09066,
+        "climatology": 0.08747,
+        "ridge": 0.08181,
+        "mlp": 0.08728,
+        "direct_mlp": 0.09708,
+        "direct_ridge": 0.09549
+      }
+    },
+    "summer": {
+      "examples": 2760,
+      "clipped_share": 0.2496,
+      "mae": {
+        "persistence": 0.08608,
+        "climatology": 0.0977,
+        "ridge": 0.08347,
+        "mlp": 0.0823,
+        "direct_mlp": 0.08581,
+        "direct_ridge": 0.08868
+      }
+    },
+    "autumn": {
+      "examples": 2730,
+      "clipped_share": 0.3619,
+      "mae": {
+        "persistence": 0.10449,
+        "climatology": 0.13834,
+        "ridge": 0.11164,
+        "mlp": 0.11229,
+        "direct_mlp": 0.10912,
+        "direct_ridge": 0.10761
+      }
+    }
+  },
+  "test_clipped_share": 0.3757,
+  "interval": {
+    "nominal_level": 0.9,
+    "method": "split conformal, absolute residuals of the train-only selection model on 2023, applied to the model refit on 2015-2023",
+    "global_quantile": 0.24162,
+    "seasonal_quantiles": {
+      "winter": 0.11185,
+      "spring": 0.25853,
+      "summer": 0.22548,
+      "autumn": 0.30627
+    },
+    "test": {
+      "global": {
+        "coverage": 0.9016,
+        "mean_width": 0.439,
+        "by_season": {
+          "winter": {
+            "coverage": 0.9731,
+            "mean_width": 0.368
+          },
+          "spring": {
+            "coverage": 0.8699,
+            "mean_width": 0.4562
+          },
+          "summer": {
+            "coverage": 0.9395,
+            "mean_width": 0.4811
+          },
+          "autumn": {
+            "coverage": 0.8289,
+            "mean_width": 0.4448
+          }
+        },
+        "by_year": {
+          "2024": 0.9046,
+          "2025": 0.9003,
+          "2026": 0.8997
+        }
+      },
+      "seasonal": {
+        "coverage": 0.9107,
+        "mean_width": 0.4303,
+        "by_season": {
+          "winter": {
+            "coverage": 0.9178,
+            "mean_width": 0.2237
+          },
+          "spring": {
+            "coverage": 0.8873,
+            "mean_width": 0.4853
+          },
+          "summer": {
+            "coverage": 0.925,
+            "mean_width": 0.4494
+          },
+          "autumn": {
+            "coverage": 0.9132,
+            "mean_width": 0.5467
+          }
+        },
+        "by_year": {
+          "2024": 0.912,
+          "2025": 0.906,
+          "2026": 0.9141
+        }
+      }
+    }
+  }
+}

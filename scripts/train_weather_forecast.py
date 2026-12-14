@@ -49,17 +49,23 @@ CITIES = {
     "Чернігів": (51.4982, 31.2893),
     "Ужгород": (48.6208, 22.2879),
 }
-START, END = date(2015, 1, 1), date(2026, 10, 31)
-# Splits by target date; the test period is never used for selection.
+START, END = date(2015, 1, 1), date(2026, 12, 13)  # last complete UTC day on 2026-12-14
+# Splits by target date; the test period is never used for selection or fitting.
+# Seed, epoch count and Ridge alpha are chosen on 2023; the final model is then refit on 2015-2023.
 TRAIN_END, VALID_END = date(2022, 12, 31), date(2023, 12, 31)
+MODEL_VERSION = "weather-mlp-v2"
+PREVIOUS_MODEL = ROOT / "models" / "weather_mlp_v1.npz"
+# Train-only model of the selection stage: its 2023 residuals calibrate the HRI interval.
+SELECTION_PATH = ROOT / "experiments" / "weather_mlp_v2_selection.npz"
+BLOCK_DAYS, BOOTSTRAP_REPS = 30, 2000
 SOURCE = "https://archive-api.open-meteo.com/v1/archive"
 DAILY = "temperature_2m_mean,relative_humidity_2m_mean,shortwave_radiation_sum"
 SEEDS = (11, 23, 37, 51, 71)
 HIDDEN = (64, 32)
 MAX_EPOCHS, PATIENCE = 150, 15
 RAW = ROOT / "data" / "raw" / "open_meteo_daily"
-REPORT = ROOT / "experiments" / "weather_forecast_v1_metrics.json"
-FIGURES = ROOT / "experiments" / "figures"
+REPORT = ROOT / "experiments" / "weather_forecast_v2_metrics.json"
+FIGURES = ROOT / "experiments" / "figures" / "v2"
 
 
 def download(name, lat, lon):
@@ -121,11 +127,11 @@ def build_examples(cities):
     return (np.array(x), np.array(y), np.array(last), np.array(targets), np.array(names))
 
 
-def climatology(cities, targets, names):
-    """Mean of train-period values within ±7 calendar days, per city."""
+def climatology(cities, targets, names, until=TRAIN_END):
+    """Mean of values up to `until` within ±7 calendar days, per city."""
     table = {}
     for name, (days, values) in cities.items():
-        train = np.array([d <= TRAIN_END for d in days])
+        train = np.array([d <= until for d in days])
         doy = np.array([d.timetuple().tm_yday for d in days])[train]
         rows = values[train]
         for day in range(1, 367):
@@ -135,9 +141,8 @@ def climatology(cities, targets, names):
     return np.array([table[n, d.timetuple().tm_yday] for n, d in zip(names, targets)])
 
 
-def train_mlp(seed, x_train, y_train, x_valid, y_valid):
-    """Epoch loop with early stopping on the later (validation) year only."""
-    model = MLPRegressor(
+def new_mlp(seed):
+    return MLPRegressor(
         hidden_layer_sizes=HIDDEN,
         activation="relu",
         solver="adam",
@@ -146,6 +151,46 @@ def train_mlp(seed, x_train, y_train, x_valid, y_valid):
         batch_size=256,
         random_state=seed,
     )
+
+
+def fit_epochs(seed, x, y, epochs):
+    """Final fit: the epoch count chosen on validation, no look at later data."""
+    model, shuffle = new_mlp(seed), np.random.default_rng(seed)
+    for _ in range(epochs):
+        order = shuffle.permutation(len(x))
+        model.partial_fit(x[order], y[order])
+    return model
+
+
+def block_bootstrap(targets, error_a, error_b, seed=0):
+    """95% interval of MAE(a) - MAE(b): circular blocks of whole days keep the
+    serial and cross-city dependence inside each block."""
+    days = np.array(sorted(set(targets)))
+    position = {day: i for i, day in enumerate(days)}
+    index = np.array([position[t] for t in targets])
+    sums = np.zeros((len(days), error_a.shape[1]))
+    np.add.at(sums, index, np.abs(error_a) - np.abs(error_b))
+    counts = np.bincount(index, minlength=len(days))
+    rng, n = np.random.default_rng(seed), len(days)
+    blocks = -(-n // BLOCK_DAYS)
+    samples = []
+    for _ in range(BOOTSTRAP_REPS):
+        pick = ((rng.integers(0, n, blocks)[:, None] + np.arange(BLOCK_DAYS)) % n).ravel()[:n]
+        samples.append(sums[pick].sum(0) / counts[pick].sum())
+    low, high = np.percentile(samples, [2.5, 97.5], axis=0)
+    point = sums.sum(0) / counts.sum()
+    return {
+        name: {
+            "mae_difference": round(float(point[i]), 3),
+            "ci95": [round(float(low[i]), 3), round(float(high[i]), 3)],
+        }
+        for i, name in enumerate(VARIABLES)
+    }
+
+
+def train_mlp(seed, x_train, y_train, x_valid, y_valid):
+    """Epoch loop with early stopping on the later (validation) year only."""
+    model = new_mlp(seed)
     shuffle = np.random.default_rng(seed)
     best, best_loss, curve, stale = None, np.inf, [], 0
     for _ in range(MAX_EPOCHS):
@@ -228,18 +273,39 @@ def main():
     test = np.array([t > VALID_END for t in targets])
     change = y - last
 
-    x_mean, x_scale = x[train].mean(0), x[train].std(0)
-    y_mean, y_scale = change[train].mean(0), change[train].std(0)
-    xs, ys = (x - x_mean) / x_scale, (change - y_mean) / y_scale
+    fit = train | valid
+
+    def scaling(mask):
+        return x[mask].mean(0), x[mask].std(0), change[mask].mean(0), change[mask].std(0)
+
+    def to_weights(model, x_mean, x_scale, y_mean, y_scale):
+        weights = {
+            "x_mean": x_mean,
+            "x_scale": x_scale,
+            "y_mean": y_mean,
+            "y_scale": y_scale,
+            "layers": np.array(len(model.coefs_)),
+        }
+        for i, (w, b) in enumerate(zip(model.coefs_, model.intercepts_)):
+            weights[f"w{i}"], weights[f"b{i}"] = w, b
+        return weights
+
+    # Stage 1, selection: scaling from 2015-2022, early stopping and alpha on 2023.
+    sel_x_mean, sel_x_scale, sel_y_mean, sel_y_scale = scaling(train)
+    xs, ys = (x - sel_x_mean) / sel_x_scale, (change - sel_y_mean) / sel_y_scale
     print(f"examples: train={train.sum()} valid={valid.sum()} test={test.sum()}", flush=True)
 
     runs = []
     for seed in SEEDS:
         model, loss, curve = train_mlp(seed, xs[train], ys[train], xs[valid], ys[valid])
-        runs.append((loss, seed, model, curve))
-        print(f"  seed {seed}: epochs={len(curve)} valid_mse={loss:.4f}", flush=True)
-    loss, seed, model, curve = min(runs, key=lambda run: run[0])
-    best_epoch = 1 + int(np.argmin([c[1] for c in curve]))
+        epoch = 1 + int(np.argmin([c[1] for c in curve]))
+        runs.append((loss, seed, model, curve, epoch))
+        print(f"  seed {seed}: epochs={len(curve)} best={epoch} valid_mse={loss:.4f}", flush=True)
+    loss, seed, selection, curve, best_epoch = min(runs, key=lambda run: run[0])
+    np.savez(
+        SELECTION_PATH,
+        **to_weights(selection, sel_x_mean, sel_x_scale, sel_y_mean, sel_y_scale),
+    )
 
     ridge_alpha = min(
         (0.1, 1.0, 10.0, 100.0),
@@ -247,33 +313,40 @@ def main():
             (Ridge(alpha=a).fit(xs[train], ys[train]).predict(xs[valid]) - ys[valid]) ** 2
         ),
     )
-    ridge = Ridge(alpha=ridge_alpha).fit(xs[train], ys[train])
 
-    weights = {
-        "x_mean": x_mean,
-        "x_scale": x_scale,
-        "y_mean": y_mean,
-        "y_scale": y_scale,
-        "layers": np.array(len(model.coefs_)),
-    }
-    for i, (w, b) in enumerate(zip(model.coefs_, model.intercepts_)):
-        weights[f"w{i}"], weights[f"b{i}"] = w, b
+    # Stage 2, final fit on 2015-2023 with the chosen seed, epoch count and alpha.
+    x_mean, x_scale, y_mean, y_scale = scaling(fit)
+    xs, ys = (x - x_mean) / x_scale, (change - y_mean) / y_scale
+    model = fit_epochs(seed, xs[fit], ys[fit], best_epoch)
+    ridge = Ridge(alpha=ridge_alpha).fit(xs[fit], ys[fit])
+    weights = to_weights(model, x_mean, x_scale, y_mean, y_scale)
 
     def restore(change_scaled):
         return clip_physical(last + change_scaled * y_scale + y_mean)
 
+    with np.load(PREVIOUS_MODEL, allow_pickle=False) as data:
+        previous = {key: data[key] for key in data.files if key != "info"}
     predictions = {
         "persistence": last,
-        "climatology": climatology(cities, targets, names),
+        "climatology": climatology(cities, targets, names, until=VALID_END),
         "ridge": restore(ridge.predict(xs)),
         "mlp": clip_physical(last + predict_change(weights, x)),
+        "mlp_v1": clip_physical(last + predict_change(previous, x)),
     }
     # The numpy forward pass must reproduce the library model.
     assert np.allclose(predictions["mlp"], restore(model.predict(xs)))
 
-    seed_mae = [metrics(y[test], restore(run[2].predict(xs))[test]) for run in runs]
+    seed_mae = [
+        metrics(y[test], restore(fit_epochs(r[1], xs[fit], ys[fit], r[4]).predict(xs))[test])
+        for r in runs
+    ]
+    errors = {key: value[test] - y[test] for key, value in predictions.items()}
+    comparisons = {
+        f"mlp_minus_{other}": block_bootstrap(targets[test], errors["mlp"], errors[other])
+        for other in ("persistence", "climatology", "ridge", "mlp_v1")
+    }
     report = {
-        "model_version": "weather-mlp-v1",
+        "model_version": MODEL_VERSION,
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "task": "daily mean temperature, humidity, shortwave radiation, "
         f"{HORIZON} days after the last of {WINDOW} complete input days",
@@ -299,6 +372,15 @@ def main():
             }
             for key, mask in (("train", train), ("validation", valid), ("test", test))
         },
+        "protocol": {
+            "selection": "seed, epoch count and Ridge alpha chosen on validation (2023) "
+            "with scaling and fitting on train (2015-2022)",
+            "final_fit": "MLP, Ridge, scaling and climatology refit on train+validation "
+            "(2015-2023) with the chosen settings; test untouched",
+            "previous_model": "mlp_v1 is weather-mlp-v1 (fit on 2015-2022) on the same test days",
+            "ci": f"circular block bootstrap of whole days, block {BLOCK_DAYS} days, "
+            f"{BOOTSTRAP_REPS} resamples, percentile 95%",
+        },
         "mlp": {
             "inputs": int(x.shape[1]),
             "hidden_layers": list(HIDDEN),
@@ -309,6 +391,7 @@ def main():
             "validation_mse_by_seed": {str(r[1]): round(r[0], 5) for r in runs},
             "epochs_run": len(curve),
             "best_epoch": best_epoch,
+            "final_fit_epochs": best_epoch,
             "patience": PATIENCE,
             "alpha": 1e-3,
             "batch_size": 256,
@@ -316,6 +399,7 @@ def main():
         },
         "ridge_alpha": ridge_alpha,
         "test": {key: metrics(y[test], value[test]) for key, value in predictions.items()},
+        "test_mae_difference": comparisons,
         "test_mae_seed_range": {
             name: [min(m[name]["mae"] for m in seed_mae), max(m[name]["mae"] for m in seed_mae)]
             for name in VARIABLES

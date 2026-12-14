@@ -17,7 +17,7 @@ WINDOW = 7  # complete days given to the model
 HORIZON = 2  # days after the last complete day, i.e. "tomorrow"
 # Training area; coordinates outside it are refused rather than extrapolated.
 AREA = {"lat": (44.0, 52.5), "lon": (22.0, 40.5)}
-MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "weather_mlp_v1.npz"
+MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "weather_mlp_v2.npz"
 
 
 def check_area(lat, lon):

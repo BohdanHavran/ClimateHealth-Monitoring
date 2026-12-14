@@ -1,0 +1,463 @@
+{
+  "model_version": "weather-mlp-v2",
+  "created_at": "2026-12-14T01:26:04+00:00",
+  "task": "daily mean temperature, humidity, shortwave radiation, 2 days after the last of 7 complete input days",
+  "medical_prediction": false,
+  "data": {
+    "source": "https://archive-api.open-meteo.com/v1/archive",
+    "license": "CC-BY-4.0",
+    "kind": "gridded reanalysis/model data, not station observations",
+    "daily_variables": [
+      "temperature_2m_mean",
+      "relative_humidity_2m_mean",
+      "shortwave_radiation_sum"
+    ],
+    "period": [
+      "2015-01-01",
+      "2026-12-13"
+    ],
+    "cities": {
+      "Київ": [
+        50.4501,
+        30.5234
+      ],
+      "Львів": [
+        49.8397,
+        24.0297
+      ],
+      "Харків": [
+        49.9935,
+        36.2304
+      ],
+      "Одеса": [
+        46.4825,
+        30.7233
+      ],
+      "Дніпро": [
+        48.4647,
+        35.0462
+      ],
+      "Запоріжжя": [
+        47.8388,
+        35.1396
+      ],
+      "Вінниця": [
+        49.2331,
+        28.4682
+      ],
+      "Тернопіль": [
+        49.5535,
+        25.5948
+      ],
+      "Чернігів": [
+        51.4982,
+        31.2893
+      ],
+      "Ужгород": [
+        48.6208,
+        22.2879
+      ]
+    },
+    "files_sha256": {
+      "Київ": "sha256:eab8fc28c39bdaf12392a67dd0190c31305d8aa82eecb0109c952a1e59cc4c01",
+      "Львів": "sha256:43989e8866930eff945738709484766933c84babfed318001d8251d96ef43388",
+      "Харків": "sha256:3b62ef68284ae28babae5a240ba2627808fd28e454be363215f8cd5f2856f9cd",
+      "Одеса": "sha256:a1bdb48e978e05675eb2c8a0248b92b4e8154a637cad41bdb63fbf1f4af20e33",
+      "Дніпро": "sha256:94408df03b13f94b76549a5180b6e2721f52844509c5d2c168e44011c54562cc",
+      "Запоріжжя": "sha256:949adc6d7d5342b6556570f68bdf64d1ed4f8d594272f33fa0ca06f894b64f90",
+      "Вінниця": "sha256:8a346784ed8cee06ba86328aa44c0eb7c1be06cf07090c4337ca3433b87852c3",
+      "Тернопіль": "sha256:6ae98fb351be3f4932a30b23f1157946944fb53d9c13b0a07a517c0ca49e2121",
+      "Чернігів": "sha256:21f19a3f1a3aa822b940ec32ff7e6f9ef349a6f69bf7f59bbad21681605ebdb3",
+      "Ужгород": "sha256:23d4582ef596329b557f2648906302819341240a79fbfdc54ad6c02b76e75a76"
+    }
+  },
+  "split": {
+    "train": {
+      "target_dates": [
+        "2015-01-09",
+        "2022-12-31"
+      ],
+      "examples": 29140
+    },
+    "validation": {
+      "target_dates": [
+        "2023-01-01",
+        "2023-12-31"
+      ],
+      "examples": 3650
+    },
+    "test": {
+      "target_dates": [
+        "2024-01-01",
+        "2026-12-13"
+      ],
+      "examples": 10780
+    }
+  },
+  "protocol": {
+    "selection": "seed, epoch count and Ridge alpha chosen on validation (2023) with scaling and fitting on train (2015-2022)",
+    "final_fit": "MLP, Ridge, scaling and climatology refit on train+validation (2015-2023) with the chosen settings; test untouched",
+    "previous_model": "mlp_v1 is weather-mlp-v1 (fit on 2015-2022) on the same test days",
+    "ci": "circular block bootstrap of whole days, block 30 days, 2000 resamples, percentile 95%"
+  },
+  "mlp": {
+    "inputs": 25,
+    "hidden_layers": [
+      64,
+      32
+    ],
+    "outputs": 3,
+    "parameters": 3843,
+    "seeds": [
+      11,
+      23,
+      37,
+      51,
+      71
+    ],
+    "selected_seed": 11,
+    "validation_mse_by_seed": {
+      "11": 0.69589,
+      "23": 0.70358,
+      "37": 0.70687,
+      "51": 0.70524,
+      "71": 0.70265
+    },
+    "epochs_run": 27,
+    "best_epoch": 12,
+    "final_fit_epochs": 12,
+    "patience": 15,
+    "alpha": 0.001,
+    "batch_size": 256,
+    "learning_rate": 0.001
+  },
+  "ridge_alpha": 1.0,
+  "test": {
+    "persistence": {
+      "avg_temp": {
+        "mae": 2.568,
+        "rmse": 3.355
+      },
+      "humidity": {
+        "mae": 8.73,
+        "rmse": 11.452
+      },
+      "solar": {
+        "mae": 38.146,
+        "rmse": 54.281
+      }
+    },
+    "climatology": {
+      "avg_temp": {
+        "mae": 3.077,
+        "rmse": 3.891
+      },
+      "humidity": {
+        "mae": 8.905,
+        "rmse": 11.296
+      },
+      "solar": {
+        "mae": 35.28,
+        "rmse": 44.804
+      }
+    },
+    "ridge": {
+      "avg_temp": {
+        "mae": 2.348,
+        "rmse": 2.99
+      },
+      "humidity": {
+        "mae": 7.826,
+        "rmse": 9.906
+      },
+      "solar": {
+        "mae": 33.496,
+        "rmse": 42.996
+      }
+    },
+    "mlp": {
+      "avg_temp": {
+        "mae": 2.413,
+        "rmse": 3.052
+      },
+      "humidity": {
+        "mae": 7.805,
+        "rmse": 9.919
+      },
+      "solar": {
+        "mae": 34.305,
+        "rmse": 44.023
+      }
+    },
+    "mlp_v1": {
+      "avg_temp": {
+        "mae": 2.378,
+        "rmse": 3.022
+      },
+      "humidity": {
+        "mae": 7.787,
+        "rmse": 9.883
+      },
+      "solar": {
+        "mae": 34.031,
+        "rmse": 43.94
+      }
+    }
+  },
+  "test_mae_difference": {
+    "mlp_minus_persistence": {
+      "avg_temp": {
+        "mae_difference": -0.155,
+        "ci95": [
+          -0.257,
+          -0.055
+        ]
+      },
+      "humidity": {
+        "mae_difference": -0.925,
+        "ci95": [
+          -1.156,
+          -0.682
+        ]
+      },
+      "solar": {
+        "mae_difference": -3.841,
+        "ci95": [
+          -5.182,
+          -2.514
+        ]
+      }
+    },
+    "mlp_minus_climatology": {
+      "avg_temp": {
+        "mae_difference": -0.665,
+        "ci95": [
+          -0.823,
+          -0.507
+        ]
+      },
+      "humidity": {
+        "mae_difference": -1.1,
+        "ci95": [
+          -1.427,
+          -0.785
+        ]
+      },
+      "solar": {
+        "mae_difference": -0.975,
+        "ci95": [
+          -1.676,
+          -0.304
+        ]
+      }
+    },
+    "mlp_minus_ridge": {
+      "avg_temp": {
+        "mae_difference": 0.064,
+        "ci95": [
+          0.022,
+          0.111
+        ]
+      },
+      "humidity": {
+        "mae_difference": -0.021,
+        "ci95": [
+          -0.141,
+          0.099
+        ]
+      },
+      "solar": {
+        "mae_difference": 0.809,
+        "ci95": [
+          0.319,
+          1.295
+        ]
+      }
+    },
+    "mlp_minus_mlp_v1": {
+      "avg_temp": {
+        "mae_difference": 0.034,
+        "ci95": [
+          0.008,
+          0.061
+        ]
+      },
+      "humidity": {
+        "mae_difference": 0.018,
+        "ci95": [
+          -0.053,
+          0.088
+        ]
+      },
+      "solar": {
+        "mae_difference": 0.274,
+        "ci95": [
+          0.006,
+          0.539
+        ]
+      }
+    }
+  },
+  "test_mae_seed_range": {
+    "avg_temp": [
+      2.381,
+      2.413
+    ],
+    "humidity": [
+      7.72,
+      7.836
+    ],
+    "solar": [
+      33.476,
+      34.305
+    ]
+  },
+  "test_mlp_by_city": {
+    "Київ": {
+      "avg_temp": {
+        "mae": 2.486,
+        "rmse": 3.157
+      },
+      "humidity": {
+        "mae": 7.686,
+        "rmse": 9.756
+      },
+      "solar": {
+        "mae": 34.55,
+        "rmse": 44.39
+      }
+    },
+    "Львів": {
+      "avg_temp": {
+        "mae": 2.432,
+        "rmse": 3.08
+      },
+      "humidity": {
+        "mae": 7.827,
+        "rmse": 9.868
+      },
+      "solar": {
+        "mae": 37.477,
+        "rmse": 47.18
+      }
+    },
+    "Харків": {
+      "avg_temp": {
+        "mae": 2.625,
+        "rmse": 3.311
+      },
+      "humidity": {
+        "mae": 8.298,
+        "rmse": 10.605
+      },
+      "solar": {
+        "mae": 32.421,
+        "rmse": 41.78
+      }
+    },
+    "Одеса": {
+      "avg_temp": {
+        "mae": 2.147,
+        "rmse": 2.716
+      },
+      "humidity": {
+        "mae": 8.499,
+        "rmse": 10.481
+      },
+      "solar": {
+        "mae": 31.362,
+        "rmse": 40.278
+      }
+    },
+    "Дніпро": {
+      "avg_temp": {
+        "mae": 2.416,
+        "rmse": 3.04
+      },
+      "humidity": {
+        "mae": 7.33,
+        "rmse": 9.408
+      },
+      "solar": {
+        "mae": 31.846,
+        "rmse": 40.714
+      }
+    },
+    "Запоріжжя": {
+      "avg_temp": {
+        "mae": 2.416,
+        "rmse": 3.041
+      },
+      "humidity": {
+        "mae": 8.005,
+        "rmse": 10.161
+      },
+      "solar": {
+        "mae": 31.907,
+        "rmse": 40.931
+      }
+    },
+    "Вінниця": {
+      "avg_temp": {
+        "mae": 2.462,
+        "rmse": 3.115
+      },
+      "humidity": {
+        "mae": 7.54,
+        "rmse": 9.632
+      },
+      "solar": {
+        "mae": 37.058,
+        "rmse": 47.665
+      }
+    },
+    "Тернопіль": {
+      "avg_temp": {
+        "mae": 2.423,
+        "rmse": 3.072
+      },
+      "humidity": {
+        "mae": 7.431,
+        "rmse": 9.514
+      },
+      "solar": {
+        "mae": 37.803,
+        "rmse": 48.522
+      }
+    },
+    "Чернігів": {
+      "avg_temp": {
+        "mae": 2.486,
+        "rmse": 3.176
+      },
+      "humidity": {
+        "mae": 7.338,
+        "rmse": 9.466
+      },
+      "solar": {
+        "mae": 33.298,
+        "rmse": 43.079
+      }
+    },
+    "Ужгород": {
+      "avg_temp": {
+        "mae": 2.232,
+        "rmse": 2.761
+      },
+      "humidity": {
+        "mae": 8.095,
+        "rmse": 10.211
+      },
+      "solar": {
+        "mae": 35.328,
+        "rmse": 44.734
+      }
+    }
+  },
+  "software": {
+    "python": "3.12.16",
+    "numpy": "1.26.4",
+    "scikit-learn": "1.5.2"
+  },
+  "duration_seconds": 107.4
+}

@@ -62,9 +62,22 @@ def write_tls_pair(ca_dir, key_dir):
     return cert_path, key_path
 
 
-def check(tls_dir, port=PORT):
+def write_provided_pair(cert_pem, key_pem, directory):
+    """Write a certificate and key issued by Terraform; the key file is owner-only."""
+    cert_path, key_path = Path(directory) / "server.crt", Path(directory) / "server.key"
+    for path, text, mode in ((cert_path, cert_pem, 0o644), (key_path, key_pem, 0o600)):
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+        with os.fdopen(descriptor, "w") as handle:
+            handle.write(text)
+    return cert_path, key_path
+
+
+def check(tls_dir, port=PORT, ca_pem=None):
     """Raise unless /health/live answers; with TLS the certificate is verified."""
-    if tls_dir:
+    if ca_pem:
+        context = ssl.create_default_context(cadata=ca_pem)
+        url = f"https://localhost:{port}/health/live"
+    elif tls_dir:
         context = ssl.create_default_context(cafile=str(Path(tls_dir) / CA_NAME))
         url = f"https://localhost:{port}/health/live"
     else:
@@ -75,11 +88,16 @@ def check(tls_dir, port=PORT):
 
 def main(arguments):
     tls_dir = os.getenv("ML_TLS_DIR")
+    cert_pem, key_pem = os.getenv("ML_TLS_CERT_PEM"), os.getenv("ML_TLS_KEY_PEM")
+    provided = bool(cert_pem and key_pem)
     if arguments == ["--check"]:
-        check(tls_dir)
+        check(tls_dir, ca_pem=os.getenv("ML_TLS_CA_PEM") if provided else None)
         return
     options = {}
-    if tls_dir:
+    if provided:
+        cert_path, key_path = write_provided_pair(cert_pem, key_pem, tempfile.mkdtemp())
+        options = {"ssl_certfile": str(cert_path), "ssl_keyfile": str(key_path)}
+    elif tls_dir:
         cert_path, key_path = write_tls_pair(tls_dir, tempfile.mkdtemp())
         options = {"ssl_certfile": str(cert_path), "ssl_keyfile": str(key_path)}
     uvicorn.run("ml_service.app:app", host="0.0.0.0", port=PORT, **options)
