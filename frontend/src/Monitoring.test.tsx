@@ -9,7 +9,14 @@ import { ForecastPage } from './ForecastPage'
 import { calculateHri, getWeather } from './monitoring-api'
 import type { Place } from './monitoring-api'
 
-vi.mock('./LeafletMap', () => ({ LeafletMap: ({ places, onSelect }: { places: Place[]; onSelect: (p: Place) => void }) => <div>{places.map(p => <button key={p.id} onClick={() => onSelect(p)}>Тестовий маркер {p.name}</button>)}</div> }))
+// The mock reports the same bounds after every render, as Leaflet's repeated moveend does.
+vi.mock('./LeafletMap', async () => {
+  const { useEffect } = await import('react')
+  return { LeafletMap: ({ places, onSelect, onBounds }: { places: Place[]; onSelect: (p: Place) => void; onBounds: (b: { south: number; north: number; west: number; east: number }) => void }) => {
+    useEffect(() => onBounds({ south: 45, north: 52, west: 22, east: 38 }))
+    return <div>{places.map(p => <button key={p.id} onClick={() => onSelect(p)}>Тестовий маркер {p.name}</button>)}</div>
+  } }
+})
 afterEach(() => vi.unstubAllGlobals())
 const place = { id: 1, name: 'Синтетичне місто', lat: 49, lon: 24, population: 100 }
 const weather = { avg_temp: 20, solar: 180, humidity: 65, lat: 49, lon: 24, source: 'Open-Meteo', data_time: '2026-01-01T00:00:00Z', fetched_at: '2026-01-01T00:01:00Z', cached: false, quality_issues: ['conditions:model_not_station_observation'] }
@@ -128,6 +135,8 @@ describe('Weather and map states', () => {
     render(<MapPage />)
     expect(await screen.findByText(/У вибраній області даних немає/)).toBeInTheDocument()
     expect(fetcher.mock.lastCall?.[0]).toContain('limit=200')
+    await new Promise(resolve => setTimeout(resolve, 100))
+    expect(fetcher).toHaveBeenCalledTimes(2) // initial bounds, then the visible area once
   })
   it('rejects malformed weather and a medically mislabelled HRI response', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ ...weather, avg_temp: Infinity })))
