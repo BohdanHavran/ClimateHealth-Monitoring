@@ -56,7 +56,12 @@ jobs:
         working-directory: infrastructure/terraform
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: tflint --init && tflint --recursive
+        # Findings become annotations, so they show on the run and in pull requests without opening the log.
+        run: |
+          tflint --init
+          code=0; tflint --recursive --format compact > "$RUNNER_TEMP/tflint.txt" || code=$?
+          sed -E 's#^([^:]+):([0-9]+):([0-9]+): (Error|Warning|Notice) - (.*)$#::\L\4\E file=infrastructure/terraform/\1,line=\2,col=\3::\5#' "$RUNNER_TEMP/tflint.txt"
+          exit "$code"
       - name: Security scan (Trivy misconfigurations)
         run: |
           scan() { docker run --rm -v "$PWD:/src:ro" -v trivy-cache:/root/.cache -w /src "$TRIVY" config \
