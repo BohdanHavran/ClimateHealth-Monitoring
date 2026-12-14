@@ -102,17 +102,22 @@ jobs:
           # The plan file holds secrets (the ML TLS key), so it is never uploaded; apply re-plans and must match this hash.
           echo "fingerprint=$($TF show -json tfplan | jq -cS '[.resource_changes[] | {address, change: (.change | {actions, before, after})}]' | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           { echo '### Terraform plan (dev)'; echo '```'; $TF show -no-color tfplan | grep -E '^  # |^Plan:|^No changes'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Terraform plan::$($TF show -no-color tfplan | grep -E '^Plan:|^No changes')"
       - uses: infracost/actions/setup@57439dfedd082925ec2ea437469312b772518f17 # v5.0.2
         if: env.INFRACOST_API_KEY != ''
         with:
           api-key: ${{ env.INFRACOST_API_KEY }}
       - name: Cost estimate (Infracost)
         if: env.INFRACOST_API_KEY != ''
+        # Informational, like the plan summary: a pricing outage must not block the plan.
+        continue-on-error: true
         run: |
           $TF show -json tfplan > "$RUNNER_TEMP/plan.json"
-          { echo '### Monthly cost (Infracost list prices, usage-based items not included)'; echo '```'
-            infracost breakdown --path "$RUNNER_TEMP/plan.json" --no-color; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          code=0; infracost breakdown --path "$RUNNER_TEMP/plan.json" --no-color > "$RUNNER_TEMP/cost.txt" 2> "$RUNNER_TEMP/cost.err" || code=$?
           rm -f "$RUNNER_TEMP/plan.json"
+          if [[ $code != 0 ]]; then echo "::warning title=Infracost::$(tr '\n' ' ' < "$RUNNER_TEMP/cost.err" | cut -c1-900)"; exit "$code"; fi
+          { echo '### Monthly cost (Infracost list prices, usage-based items not included)'; echo '```'; cat "$RUNNER_TEMP/cost.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Infracost::$(grep -iE 'OVERALL TOTAL' "$RUNNER_TEMP/cost.txt" | tr -s ' ')"
 
   apply:
     needs: plan
