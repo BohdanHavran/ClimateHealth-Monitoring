@@ -1,5 +1,6 @@
 name: Terraform
-# Plans dev on every change to the infrastructure; applies only when started by hand with apply = true.
+# Plans dev on every change to the infrastructure; applies when started by hand with apply = true,
+# or when Application checks calls it after publishing a new image and the plan touches only ECS services.
 on:
   pull_request:
     paths: &paths
@@ -14,6 +15,19 @@ on:
     inputs:
       apply:
         description: Apply the plan of main to AWS dev
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to plan and apply
+        type: string
+        required: true
+      apply:
+        type: boolean
+        default: false
+      auto:
+        description: Apply without a manual start, only if the plan changes nothing but ECS services
         type: boolean
         default: false
 permissions:
@@ -36,6 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
@@ -77,11 +92,13 @@ jobs:
     outputs:
       changes: ${{ steps.plan.outputs.changes }}
       fingerprint: ${{ steps.plan.outputs.fingerprint }}
+      services_only: ${{ steps.plan.outputs.services_only }}
     env:
       INFRACOST_API_KEY: ${{ secrets.INFRACOST_API_KEY }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:
@@ -100,6 +117,7 @@ jobs:
           [[ $code == 0 || $code == 2 ]] || exit "$code"
           echo "changes=$([[ $code == 2 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           # The plan file holds secrets (the ML TLS key), so it is never uploaded; apply re-plans and must match this hash.
+          echo "services_only=$($TF show -json tfplan | jq '[.resource_changes[] | select(.mode == "managed" and .change.actions != ["no-op"]) | .address | startswith("module.service[")] | all')" >> "$GITHUB_OUTPUT"
           echo "fingerprint=$($TF show -json tfplan | jq -cS '[.resource_changes[] | {address, change: (.change | {actions, before, after})}]' | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           { echo '### Terraform plan (dev)'; echo '```'; $TF show -no-color tfplan | grep -E '^  # |^Plan:|^No changes'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=Terraform plan::$($TF show -no-color tfplan | grep -E '^Plan:|^No changes')"
@@ -125,9 +143,20 @@ jobs:
           fi
           echo "::notice title=Infracost::$(grep -iE 'OVERALL TOTAL' "$RUNNER_TEMP/cost.txt" | tr -s ' ')"
 
+  auto-apply-refused:
+    needs: plan
+    if: inputs.auto && needs.plan.outputs.changes == 'true' && needs.plan.outputs.services_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "::warning title=Auto-apply skipped::The plan also changes resources outside module.service; review it and start Terraform by hand with apply = true."
+
   apply:
     needs: plan
-    if: github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/main' && needs.plan.outputs.changes == 'true'
+    if: >-
+      needs.plan.outputs.changes == 'true' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == 'refs/heads/main') ||
+      (inputs.auto && inputs.apply && github.ref == 'refs/heads/main' && needs.plan.outputs.services_only == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # Add required reviewers to this environment in the repository settings to gate apply on an approval.
@@ -135,6 +164,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
       - uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
         with:

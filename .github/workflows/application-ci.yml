@@ -8,9 +8,43 @@ permissions:
   contents: read
 concurrency:
   group: application-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel main: its run may be applying a new image to AWS.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+      ml: ${{ steps.diff.outputs.ml }}
+      frontend: ${{ steps.diff.outputs.frontend }}
+      python: ${{ steps.diff.outputs.python }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Components touched by this change
+        id: diff
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        # Each pattern lists what enters that component's image or build (Dockerfile, .dockerignore allowlists, frontend/).
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || ! "$BASE" =~ ^[0-9a-f]{40}$ || "$BASE" =~ ^0+$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=ALL
+          else
+            files=$(git diff --name-only "$BASE" "$GITHUB_SHA")
+          fi
+          touched() { [[ $files == ALL ]] || grep -qE "$1|^\.github/workflows/application-ci\.yml$" <<< "$files"; }
+          backend='^(Dockerfile|\.dockerignore|requirements\.txt|climat\.py|ml_contract\.py|climate_health/|templates/|static/|infrastructure/certificates/)'
+          ml='^(infrastructure/docker/ml\.|requirements(-ml)?\.txt|ml_contract\.py|ml_service/|ml_pipeline/|models/)'
+          python="$backend|$ml|^(tests/|scripts/|api/|requirements-dev\.txt|pyproject\.toml|climate_data_quality\.py)"
+          for name in backend ml python; do echo "$name=$(touched "${!name}" && echo true || echo false)"; done >> "$GITHUB_OUTPUT"
+          echo "frontend=$(touched '^frontend/' && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT" >> "$GITHUB_STEP_SUMMARY"
   tests:
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -63,6 +97,8 @@ jobs:
       - name: Dependency vulnerability audit
         run: python -m pip_audit -r requirements-ml.txt
   frontend:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -86,7 +122,7 @@ jobs:
   site:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    needs: [tests, frontend]
+    needs: frontend
     timeout-minutes: 15
     permissions:
       contents: read
@@ -126,11 +162,16 @@ jobs:
           echo "Frontend uploaded to s3://$BUCKET; CloudFront distribution $DISTRIBUTION_ID invalidated." | tee -a "$GITHUB_STEP_SUMMARY"
   images:
     runs-on: ubuntu-latest
-    needs: [tests, frontend]
+    needs: [changes, tests]
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.ml == 'true'
     timeout-minutes: 30
     permissions:
       contents: read
+    outputs:
+      published: ${{ steps.push.outputs.published }}
     env:
+      # Both images are built for the end-to-end smoke test; only the changed ones are published.
+      CHANGED: ${{ needs.changes.outputs.backend == 'true' && 'backend' || '' }} ${{ needs.changes.outputs.ml == 'true' && 'ml' || '' }}
       # shortcut: OIDC providers are denied on the AWS Free plan, so a push-only IAM user's keys are used; switch back to OIDC after the plan upgrade.
       PUBLISH: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.AWS_ECR_ACCESS_KEY_ID != '' && secrets.AWS_ECR_SECRET_ACCESS_KEY != '' }}
       # Pinned by digest: Trivy image tags were replaced in the 2026 supply-chain incident.
@@ -185,14 +226,15 @@ jobs:
           aws-access-key-id: ${{ secrets.AWS_ECR_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_ECR_SECRET_ACCESS_KEY }}
           aws-region: eu-north-1
-      - name: Push both scanned images to ECR and report their digests
+      - name: Push the changed scanned images to ECR and report their digests
+        id: push
         if: env.PUBLISH == 'true'
         run: |
           set -euo pipefail
           ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
           REGISTRY="$ACCOUNT_ID.dkr.ecr.eu-north-1.amazonaws.com"
           aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
-          for component in backend ml; do
+          for component in $CHANGED; do
             REPOSITORY="climatehealth-dev-$component"
             # Tags are immutable: a rerun keeps the image already published for this commit.
             if ! aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$GITHUB_SHA" > /dev/null 2>&1; then
@@ -214,10 +256,56 @@ jobs:
             jq -e 'has("imageScanFindings") and ((.imageScanFindings.findingSeverityCounts.CRITICAL // 0) == 0)' "$RUNNER_TEMP/scan.json" > /dev/null
             DIGEST=$(aws ecr describe-images --repository-name "$REPOSITORY" --image-ids imageTag="$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)
             [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
-            printf 'HCP variable %s_image = %s/%s@%s\n' "$component" "$REGISTRY" "$REPOSITORY" "$DIGEST" | tee -a "$GITHUB_STEP_SUMMARY"
+            printf '%s image %s/%s:%s (%s)\n' "$component" "$REGISTRY" "$REPOSITORY" "$GITHUB_SHA" "$DIGEST" | tee -a "$GITHUB_STEP_SUMMARY"
           done
+          echo "published=$(echo $CHANGED)" >> "$GITHUB_OUTPUT"
       - name: Clean disposable containers
         if: always()
         run: |
           docker rm --force backend ml || true
           docker volume rm ml-tls || true
+  deploy-commit:
+    # Records the new images in env/dev.tfvars, so Terraform stays the owner of the task definitions.
+    needs: images
+    if: needs.images.outputs.published != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: main
+      - name: Commit the image tags to env/dev.tfvars
+        id: commit
+        env:
+          PUBLISHED: ${{ needs.images.outputs.published }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            git pull --quiet --rebase origin main
+            for component in $PUBLISHED; do
+              sed -i -E "s#(/climatehealth-dev-$component)(:[0-9a-f]{40}|@sha256:[0-9a-f]{64})\"#\1:$GITHUB_SHA\"#" infrastructure/terraform/env/dev.tfvars
+              grep -q "climatehealth-dev-$component:$GITHUB_SHA\"" infrastructure/terraform/env/dev.tfvars
+            done
+            git diff --quiet && { echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"; exit 0; }
+            git commit --quiet -am "deploy(dev): $PUBLISHED image ${GITHUB_SHA::7}"
+            # A push made with the workflow token starts no other workflow, so Terraform is called below.
+            git push --quiet origin HEAD:main && { echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"; exit 0; }
+            git reset --quiet --hard origin/main
+          done
+          exit 1
+  deploy:
+    needs: deploy-commit
+    permissions:
+      contents: read
+    uses: ./.github/workflows/terraform-ci.yml
+    with:
+      ref: ${{ needs.deploy-commit.outputs.sha }}
+      apply: true
+      auto: true
+    secrets: inherit

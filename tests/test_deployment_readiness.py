@@ -137,7 +137,7 @@ class DeploymentReadinessTests(unittest.TestCase):
         workflow = (ROOT/'.github/workflows/application-ci.yml').read_text(encoding='utf8')
         job = workflow.split('\n  images:\n')[1]
         self.assertNotIn('if: ${{ false }}', workflow)
-        self.assertIn('needs: [tests, frontend]', job)
+        self.assertIn('needs: [changes, tests]', job)
         self.assertIn('--exit-code 1 --ignore-unfixed --severity HIGH,CRITICAL', job)
         self.assertRegex(job, r'aquasec/trivy:[0-9.]+@sha256:[a-f0-9]{64}')
         self.assertIn("github.ref == 'refs/heads/main' && github.event_name != 'pull_request'", job)
