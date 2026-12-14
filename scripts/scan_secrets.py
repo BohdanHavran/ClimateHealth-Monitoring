@@ -10,6 +10,12 @@ from detect_secrets import SecretsCollection
 from detect_secrets.settings import default_settings
 
 ROOT = Path(__file__).resolve().parents[1]
+# Keyword values that are syntax, not credentials: GitHub Actions `secrets: inherit` passes secrets to a called workflow.
+NOT_SECRETS = {'inherit'}
+
+
+def real(secrets):
+    return [(name, secret) for name, secret in secrets if secret.secret_value not in NOT_SECRETS]
 
 
 def git(*args):
@@ -45,7 +51,7 @@ def scan(staged=False, history=False, known_secret_env=None):
             collection.scan_file(str(source))
             count += 1
             findings.extend({'file':relative,'line':secret.line_number,'rule':secret.type}
-                            for _,secret in collection)
+                            for _,secret in real(collection))
         if history:
             with default_settings() as history_settings:
                 # Historical paths can be deleted or renamed in the working tree.
@@ -58,7 +64,7 @@ def scan(staged=False, history=False, known_secret_env=None):
                     patch = git('show','--format=','--root',commit).decode('utf8',errors='replace')
                     collection.scan_diff(patch)
                     findings.extend({'file':filename,'line':secret.line_number,'rule':secret.type,
-                                     'commit':commit} for filename,secret in collection)
+                                     'commit':commit} for filename,secret in real(collection))
     return {'mode':'index' if staged else 'git candidates','files_scanned':count,
             'history_scanned':history,'known_local_secret_checked':bool(known_secret),'findings':findings,
             'limitations':'Offline heuristics, no live credential verification; not a guarantee of no secrets.'}
