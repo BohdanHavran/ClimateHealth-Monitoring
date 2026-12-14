@@ -1,5 +1,6 @@
 """Synthetic provider/DB fixtures; no external requests or MySQL writes."""
 from datetime import datetime,timezone
+import threading
 import unittest
 from unittest.mock import MagicMock,patch
 
@@ -101,3 +102,44 @@ class MonitoringTests(unittest.TestCase):
         provider.daily_quota.limit = 0
         with self.assertRaises(RuntimeError): provider.coordinates(49,24)
         transport.assert_not_called()
+
+    def test_places_in_bounds_returns_largest_first(self):
+        cursor = self.connection.cursor.return_value.__enter__.return_value
+        cursor.fetchall.return_value = []
+        ClimateRepository(self.connection).places(44,53,22,41,200)
+        sql,params = cursor.execute.call_args.args
+        self.assertIn('ORDER BY population DESC,geoname_id LIMIT %s',sql)
+        self.assertEqual(params,(44,53,22,41,200))
+
+    def test_slow_fetch_does_not_block_cached_locations(self):
+        started, release = threading.Event(), threading.Event()
+        def transport(url,params,**_):
+            if params['latitude'] == 50:
+                started.set(); release.wait(5)
+            response = MagicMock(status_code=200); response.json.return_value = payload()
+            return response
+        provider = OpenMeteoProvider(transport=transport)
+        provider.coordinates(49,24)
+        slow = threading.Thread(target=provider.coordinates,args=(50,30))
+        slow.start()
+        self.assertTrue(started.wait(2))
+        hit = threading.Thread(target=provider.coordinates,args=(49,24))
+        hit.start(); hit.join(1)
+        blocked = hit.is_alive()
+        release.set(); slow.join(2); hit.join(2)
+        self.assertFalse(blocked)
+
+    def test_concurrent_misses_of_one_location_fetch_once(self):
+        started, release = threading.Event(), threading.Event()
+        def fetch(*_,**__):
+            started.set(); release.wait(5)
+            response = MagicMock(status_code=200); response.json.return_value = payload()
+            return response
+        transport = MagicMock(side_effect=fetch)
+        provider = OpenMeteoProvider(transport=transport)
+        threads = [threading.Thread(target=provider.coordinates,args=(49,24)) for _ in range(4)]
+        for thread in threads: thread.start()
+        self.assertTrue(started.wait(2))
+        release.set()
+        for thread in threads: thread.join(2)
+        self.assertEqual(transport.call_count,1)

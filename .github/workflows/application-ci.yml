@@ -156,8 +156,10 @@ jobs:
         if: env.PUBLISH == 'true'
         run: |
           set -euo pipefail
-          # shortcut: every file is served with no-cache, so a deploy shows up at once; add long-lived caching for hashed assets/ if traffic grows.
-          aws s3 sync frontend/dist "s3://$BUCKET" --delete --cache-control "no-cache"
+          # Hashed assets/ go first and are never deleted, so a tab opened before the deploy still finds its chunks; everything else is no-cache.
+          # shortcut: old chunks pile up (under 1 MB per deploy; the versioned bucket with no lifecycle rule already kept deleted ones); prune old builds once size matters. An age-only lifecycle rule would also delete live files.
+          aws s3 sync frontend/dist/assets "s3://$BUCKET/assets" --cache-control "public,max-age=31536000,immutable"
+          aws s3 sync frontend/dist "s3://$BUCKET" --delete --exclude 'assets/*' --cache-control "no-cache"
           aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/*' --query 'Invalidation.Id' --output text
           echo "Frontend uploaded to s3://$BUCKET; CloudFront distribution $DISTRIBUTION_ID invalidated." | tee -a "$GITHUB_STEP_SUMMARY"
   images:

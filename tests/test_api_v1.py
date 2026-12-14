@@ -10,6 +10,7 @@ from flask import Flask
 from climate_health.api import create_api
 from climate_health.repository import ClimateRepository, schema_report, EXPECTED_COLUMNS
 from climate_health.rate_limit import WindowLimiter
+from climate_health.proxy import trust_proxies
 from climate_health.services import analyze_hri
 from climate_health.weather import CachedWeatherProvider
 import climat
@@ -38,6 +39,45 @@ class APITests(unittest.TestCase):
         result = self.client.get('/api/v1/status')
         self.assertEqual(result.status_code,429)
         self.assertEqual(result.headers['Retry-After'],'60')
+
+    def proxied_client(self, env):
+        app = Flask(__name__)
+        app.register_blueprint(create_api(self.connect))
+        trust_proxies(app, env)
+        client = app.test_client()
+
+        def status(forwarded):
+            return client.get('/api/v1/status', headers={'X-Forwarded-For': forwarded},
+                              environ_base={'REMOTE_ADDR': '10.0.0.5'}).status_code
+
+        return status
+
+    def test_aws_limit_ignores_spoofed_leftmost_forwarded_address(self):
+        status = self.proxied_client({'CLIMATE_ENV': 'aws'})
+        for i in range(60):
+            self.assertEqual(status(f'1.1.1.{i}, 203.0.113.7, 130.176.0.1'), 200)
+        self.assertEqual(status('9.9.9.9, 203.0.113.7, 130.176.0.2'), 429)
+
+    def test_aws_limit_is_per_client(self):
+        status = self.proxied_client({'CLIMATE_ENV': 'aws'})
+        for _ in range(60):
+            status('203.0.113.7, 130.176.0.1')
+        self.assertEqual(status('203.0.113.7, 130.176.0.1'), 429)
+        self.assertEqual(status('198.51.100.2, 130.176.0.1'), 200)
+
+    def test_forwarded_header_is_ignored_outside_aws_or_when_too_short(self):
+        for env, forwarded in (({}, '{}, 130.176.0.1'), ({'CLIMATE_ENV': 'aws'}, '{}')):
+            with self.subTest(env=env):
+                status = self.proxied_client(env)
+                for i in range(60):
+                    status(forwarded.format(f'203.0.113.{i}'))
+                self.assertEqual(status(forwarded.format('198.51.100.2')), 429)
+
+    def test_quote_in_forwarded_header_does_not_change_the_key(self):
+        status = self.proxied_client({'CLIMATE_ENV': 'aws'})
+        for _ in range(60):
+            status('203.0.113.7, 130.176.0.1')
+        self.assertEqual(status('1.2.3.4,", 203.0.113.7, 130.176.0.1'), 429)
 
     def test_legacy_expensive_request_limit_covers_manual_analysis(self):
         with patch.object(climat,'legacy_weather_limiter',WindowLimiter(0,60)):

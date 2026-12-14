@@ -20,5 +20,6 @@ USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=3)" || exit 1
-# A worker is single-threaded: matplotlib/fuzzy mutable state is not shared by threads.
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "1", "--timeout", "30", "--access-logfile", "-", "--error-logfile", "-", "climat:app"]
+# Threads keep health checks answering while requests wait on upstream APIs; pyplot and fuzzy
+# inference take locks. keep-alive outlasts the ALB idle timeout (60 s) to avoid 502s.
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--worker-class", "gthread", "--threads", "4", "--keep-alive", "65", "--timeout", "30", "--access-logfile", "-", "--error-logfile", "-", "climat:app"]

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { ErrorBoundary } from './ErrorBoundary'
 import { calculateHri, getPlaces } from './monitoring-api'
 import type { HriResult, Place, Weather } from './monitoring-api'
 import type { Bounds } from './LeafletMap'
@@ -47,7 +48,7 @@ export function MapPage() {
       {error && <p role="alert" className="inline-error">{error}</p>}{!loading && !error && places.length === 0 && <p>У вибраній області даних немає. Змініть масштаб або знайдіть місто.</p>}
       {tileError && <p className="quality-note">Картографічний фон недоступний. Скористайтеся пошуком і списком населених пунктів.</p>}
       {selected && <p className="map-selection" role="status">Обрано: <strong>{selected.name}</strong> · {selected.lat.toFixed(4)}, {selected.lon.toFixed(4)} · погода й HRI під картою</p>}
-      <Suspense fallback={<p role="status">Завантаження картографічного модуля…</p>}><LeafletMap places={places} selected={selected} onSelect={choose} onBounds={next => setQueryBounds(previous => sameBounds(previous, next) ? previous : next)} onTileError={() => setTileError(true)} /></Suspense>
+      <ErrorBoundary><Suspense fallback={<p role="status">Завантаження картографічного модуля…</p>}><LeafletMap places={places} selected={selected} onSelect={choose} onBounds={next => setQueryBounds(previous => sameBounds(previous, next) ? previous : next)} onTileError={() => setTileError(true)} /></Suspense></ErrorBoundary>
       <details><summary>Список населених пунктів — {places.length} з відповіді</summary><ul className="place-results">{places.map(place => <li key={place.id}><button className="secondary" aria-pressed={place.id === selected?.id} onClick={() => choose(place)}>{place.name}<small>{place.lat.toFixed(4)}, {place.lon.toFixed(4)}</small></button></li>)}</ul></details>
     </div></section>
     {selected ? <><WeatherPanel key={selected.id} selectedPlace={selected} onWeather={analyze} />

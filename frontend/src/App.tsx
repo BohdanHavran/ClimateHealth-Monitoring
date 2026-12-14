@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { ErrorBoundary } from './ErrorBoundary'
 import { HistoryPanel } from './HistoryPanel'
 import { HriPage } from './HriPage'
 import { WeatherPanel } from './WeatherPanel'
@@ -22,8 +23,8 @@ export default function App() {
     <main id="main-content" ref={main} tabIndex={-1}>
       {page === 'dashboard' && <><div className="page-heading"><div><p className="eyebrow">CLIMATEHEALTH / ОГЛЯД</p><h1>Клімат у фокусі</h1><p className="subtitle">Погода зараз, прогноз на завтра й індекс погодного ризику для вашого міста.</p></div><a className="secondary page-link" href="#hri">Перейти до HRI →</a></div><WeatherPanel /><div className="quick-links"><a href="#map"><strong>Дослідити на карті <span aria-hidden="true">↗</span></strong><span>Населені пункти, погода та HRI</span></a><a href="#hri"><strong>Аналіз кліматичних умов <span aria-hidden="true">↗</span></strong><span>Індекс погодного ризику HRI для вашого міста</span></a><a href="#forecast"><strong>Прогноз на завтра <span aria-hidden="true">↗</span></strong><span>Погода й HRI на наступну добу</span></a><a href="#history"><strong>Архів досліджень <span aria-hidden="true">↗</span></strong><span>Щомісячні показники без прив’язки до міста</span></a></div></>}
       {page === 'hri' && <HriPage />}
-      {page === 'forecast' && <Suspense fallback={<p role="status">Завантаження прогнозу…</p>}><ForecastPage /></Suspense>}
-      {page === 'map' &&<Suspense fallback={<p role="status">Завантаження карти…</p>}><MapPage /></Suspense>}
+      {page === 'forecast' && <ErrorBoundary><Suspense fallback={<p role="status">Завантаження прогнозу…</p>}><ForecastPage /></Suspense></ErrorBoundary>}
+      {page === 'map' &&<ErrorBoundary><Suspense fallback={<p role="status">Завантаження карти…</p>}><MapPage /></Suspense></ErrorBoundary>}
       {page === 'history' && <><h1 className="sr-only">Архів досліджень</h1><HistoryPanel /></>}
       <footer>ClimateHealth · Дослідницька система моніторингу. HRI не є медично підтвердженою ймовірністю захворювання.</footer>
     </main></div></div>

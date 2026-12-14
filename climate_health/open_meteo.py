@@ -17,6 +17,33 @@ class OpenMeteoProvider:
         self.cache, self.lock = OrderedDict(), Lock()
         self.quota = WindowLimiter(30, 60, clock=clock)
         self.daily_quota = WindowLimiter(9000, 86400, clock=clock)
+        # shortcut: distinct keys can share a stripe and wait for each other; per-key
+        # locks if the threads ever outnumber what 16 stripes keep apart.
+        self.fetch_locks = [Lock() for _ in range(16)]
+
+    def _cached(self, key):
+        with self.lock:
+            entry = self.cache.get(key)
+        return entry[1] if entry and self.clock() - entry[0] < 300 else None
+
+    def _load(self, key, fetch):
+        """(value, from_cache). One request per missing key; the cache stays readable meanwhile."""
+        value = self._cached(key)
+        if value is not None:
+            return value, True
+        with self.fetch_locks[hash(key) % len(self.fetch_locks)]:
+            value = self._cached(key)
+            if value is not None:
+                return value, True
+            if not self.quota.allow("provider") or not self.daily_quota.allow("provider"):
+                raise RuntimeError("Weather quota exceeded")
+            value = fetch()
+            with self.lock:
+                self.cache[key] = (self.clock(), value)
+                self.cache.move_to_end(key)
+                if len(self.cache) > 256:
+                    self.cache.popitem(last=False)
+            return value, False
 
     def daily_history(self, lat, lon, days=7):
         """Last complete UTC days of model data: the weather MLP input."""
@@ -30,12 +57,8 @@ class OpenMeteoProvider:
             "humidity": ("relative_humidity_2m_mean", "%", 0, 100, 1.0),
             "solar": ("shortwave_radiation_sum", "MJ/m²", 0, 1600, 1e6 / 86400),  # mean W/m²
         }
-        with self.lock:
-            cached = self.cache.get(key)
-            if cached and self.clock() - cached[0] < 300:
-                return list(cached[1])
-            if not self.quota.allow("provider") or not self.daily_quota.allow("provider"):
-                raise RuntimeError("Weather quota exceeded")
+
+        def fetch():
             response = self.transport(
                 "https://api.open-meteo.com/v1/forecast",
                 params={
@@ -67,21 +90,16 @@ class OpenMeteoProvider:
             rows = rows[-days:]
             if len(rows) != days or date.fromisoformat(rows[-1]["date"]) != today - timedelta(1):
                 raise RuntimeError("Incomplete daily weather history")
-            self.cache[key] = (self.clock(), rows)
-            if len(self.cache) > 256:
-                self.cache.popitem(last=False)
-            return list(rows)
+            return rows
+
+        return list(self._load(key, fetch)[0])
 
     def coordinates(self, lat, lon):
         lat = round(finite_number(lat, "lat", -90, 90), 4)
         lon = round(finite_number(lon, "lon", -180, 180), 4)
         key = (lat, lon)
-        with self.lock:
-            cached = self.cache.get(key)
-            if cached and self.clock() - cached[0] < 300:
-                return dict(cached[1], cached=True)
-            if not self.quota.allow("provider") or not self.daily_quota.allow("provider"):
-                raise RuntimeError("Weather quota exceeded")
+
+        def fetch():
             response = self.transport(
                 "https://api.open-meteo.com/v1/forecast",
                 params={
@@ -125,8 +143,7 @@ class OpenMeteoProvider:
             }
             if abs((now - when).total_seconds()) > 3600:
                 result["quality_issues"].append("data_time:stale")
-            self.cache[key] = (self.clock(), result)
-            self.cache.move_to_end(key)
-            if len(self.cache) > 256:
-                self.cache.popitem(last=False)
-            return dict(result)
+            return result
+
+        result, hit = self._load(key, fetch)
+        return dict(result, cached=True) if hit else dict(result)

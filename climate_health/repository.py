@@ -102,7 +102,7 @@ class ClimateRepository:
             cursor.execute(
                 "SELECT geoname_id AS id,name,latitude AS lat,longitude AS lon,population "
                 "FROM ua_places WHERE latitude BETWEEN %s AND %s "
-                "AND longitude BETWEEN %s AND %s ORDER BY geoname_id LIMIT %s",
+                "AND longitude BETWEEN %s AND %s ORDER BY population DESC,geoname_id LIMIT %s",
                 (south, north, west, east, limit),
             )
             rows = list(cursor.fetchall())

@@ -48,6 +48,18 @@ class RoutesTest(unittest.TestCase):
             with self.subTest(data=data), patch.object(climat, 'get_db', side_effect=AssertionError('DB accessed')):
                 self.assertEqual(self.client.post('/api/analyze', data=data).status_code, 400)
 
+    def test_plots_are_drawn_under_a_lock(self):
+        held = []
+        real = climat.plt.subplots
+
+        def subplots(*args, **kwargs):
+            held.append(climat.plot_lock.locked())
+            return real(*args, **kwargs)
+
+        with patch.object(climat.plt, 'subplots', subplots):
+            climat.generate_plots([{'month': 1, 'hri': 0.5}])
+        self.assertEqual(held, [True, True])
+
     def test_valid_manual_analysis_contract(self):
         with patch.object(climat, 'get_hri_impact', return_value=('impact', 'recommendations', 'diseases')):
             response = self.client.post('/api/analyze', data={'mode':'manual', 'manual_temp':'20', 'manual_solar':'180', 'manual_humidity':'65'})

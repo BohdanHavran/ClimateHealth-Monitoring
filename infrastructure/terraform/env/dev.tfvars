@@ -77,7 +77,7 @@ services = {
     container_port = 8000
     host_port      = 8080
     app_protocol   = "http"
-    command        = ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--threads", "1", "--timeout", "30", "--graceful-timeout", "25", "--access-logfile", "-", "climat:app"]
+    command        = ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "1", "--worker-class", "gthread", "--threads", "4", "--keep-alive", "65", "--timeout", "30", "--graceful-timeout", "25", "--access-logfile", "-", "climat:app"]
     stop_timeout   = 60
     tmp_size_mib   = 128
 

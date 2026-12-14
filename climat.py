@@ -6,6 +6,7 @@ import zipfile
 import math
 import ssl
 from datetime import datetime, timedelta
+from threading import Lock
 
 import numpy as np
 import pandas as pd
@@ -25,6 +26,7 @@ from climate_health.tls import mysql_tls_options, DatabaseTLSConfigurationError,
 from climate_health.validation import finite_number, bounded_integer
 from climate_health.fuzzy import build_fis_system, new_fis_sim, clamp_inputs, compute_hri
 from climate_health.rate_limit import WindowLimiter
+from climate_health.proxy import trust_proxies
 from climate_health.weather import CachedWeatherProvider
 
 
@@ -34,6 +36,7 @@ from climate_health.weather import CachedWeatherProvider
 
 app = Flask(__name__)
 app.config.update(MAX_CONTENT_LENGTH=262144, DATABASE_WRITES_ENABLED=False)
+trust_proxies(app)
 legacy_weather_limiter = WindowLimiter(20, 60)
 
 DB_HOST = os.getenv("DB_HOST", "localhost")
@@ -366,7 +369,16 @@ def limit_legacy_weather_requests():
 # Plots for analyze
 # =========================
 
+# pyplot keeps global figure state and the server handles requests in threads.
+plot_lock = Lock()
+
+
 def generate_plots(results):
+    with plot_lock:
+        return _draw_plots(results)
+
+
+def _draw_plots(results):
     df = pd.DataFrame(results)
 
     # графік HRI
