@@ -407,7 +407,7 @@ def generate_plots(results):
 
 @app.get('/health/live')
 def liveness():
-    return jsonify(status='ok')
+    return jsonify(status='ok', service='backend')
 
 
 @app.get('/health/ready')

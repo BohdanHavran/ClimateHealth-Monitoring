@@ -17,7 +17,7 @@ class RoutesTest(unittest.TestCase):
         with patch.object(climat, 'get_db', side_effect=AssertionError('DB accessed')):
             response = self.client.get('/health/live')
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json()['status'], 'ok')
+        self.assertEqual(response.get_json(), {'status': 'ok', 'service': 'backend'})
 
     def test_readiness_reports_database_failure_without_details(self):
         with patch.object(climat, 'get_db', side_effect=RuntimeError('sensitive detail')):
