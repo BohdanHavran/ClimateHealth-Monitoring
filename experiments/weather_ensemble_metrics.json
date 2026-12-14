@@ -1,0 +1,396 @@
+{
+  "created_at": "2026-12-14T15:28:30+00:00",
+  "protocol": "1. Selection: the five v2 seeds are trained on 2015-2022 with early stopping on 2023.\n   \"ensemble\" is the mean of their predictions. \"blend\" is w * ensemble + (1 - w) * Ridge,\n   with w from 0, 0.1, ..., 1 chosen per variable by validation (2023) MAE.\n2. Final: every seed is refit on 2015-2023 with its own epoch count, Ridge with the v2 alpha,\n   and the candidates are scored once on the test period (2024 onwards).",
+  "split_examples": {
+    "train": 29140,
+    "valid": 3650,
+    "test": 10780
+  },
+  "test_period": [
+    "2024-01-01",
+    "2026-12-13"
+  ],
+  "seeds": [
+    {
+      "seed": 11,
+      "epochs": 12,
+      "valid_mse": 0.6959
+    },
+    {
+      "seed": 23,
+      "epochs": 16,
+      "valid_mse": 0.7036
+    },
+    {
+      "seed": 37,
+      "epochs": 14,
+      "valid_mse": 0.7069
+    },
+    {
+      "seed": 51,
+      "epochs": 8,
+      "valid_mse": 0.7052
+    },
+    {
+      "seed": 71,
+      "epochs": 10,
+      "valid_mse": 0.7027
+    }
+  ],
+  "single_seed": 11,
+  "ridge_alpha": 1.0,
+  "blend_weight_on_ensemble": {
+    "avg_temp": 0.7,
+    "humidity": 0.8,
+    "solar": 1.0
+  },
+  "validation": {
+    "mlp_single": {
+      "avg_temp": {
+        "mae": 2.202,
+        "rmse": 2.838
+      },
+      "humidity": {
+        "mae": 7.402,
+        "rmse": 9.341
+      },
+      "solar": {
+        "mae": 34.323,
+        "rmse": 45.45
+      }
+    },
+    "mlp_ensemble": {
+      "avg_temp": {
+        "mae": 2.187,
+        "rmse": 2.832
+      },
+      "humidity": {
+        "mae": 7.39,
+        "rmse": 9.293
+      },
+      "solar": {
+        "mae": 34.014,
+        "rmse": 45.219
+      }
+    },
+    "ridge": {
+      "avg_temp": {
+        "mae": 2.197,
+        "rmse": 2.849
+      },
+      "humidity": {
+        "mae": 7.477,
+        "rmse": 9.412
+      },
+      "solar": {
+        "mae": 34.438,
+        "rmse": 45.631
+      }
+    },
+    "blend": {
+      "avg_temp": {
+        "mae": 2.182,
+        "rmse": 2.827
+      },
+      "humidity": {
+        "mae": 7.382,
+        "rmse": 9.283
+      },
+      "solar": {
+        "mae": 34.014,
+        "rmse": 45.219
+      }
+    }
+  },
+  "test": {
+    "persistence": {
+      "avg_temp": {
+        "mae": 2.568,
+        "rmse": 3.355
+      },
+      "humidity": {
+        "mae": 8.73,
+        "rmse": 11.452
+      },
+      "solar": {
+        "mae": 38.146,
+        "rmse": 54.281
+      }
+    },
+    "ridge": {
+      "avg_temp": {
+        "mae": 2.348,
+        "rmse": 2.99
+      },
+      "humidity": {
+        "mae": 7.826,
+        "rmse": 9.906
+      },
+      "solar": {
+        "mae": 33.496,
+        "rmse": 42.996
+      }
+    },
+    "mlp_single": {
+      "avg_temp": {
+        "mae": 2.413,
+        "rmse": 3.052
+      },
+      "humidity": {
+        "mae": 7.805,
+        "rmse": 9.919
+      },
+      "solar": {
+        "mae": 34.305,
+        "rmse": 44.023
+      }
+    },
+    "mlp_ensemble": {
+      "avg_temp": {
+        "mae": 2.373,
+        "rmse": 3.011
+      },
+      "humidity": {
+        "mae": 7.731,
+        "rmse": 9.816
+      },
+      "solar": {
+        "mae": 33.648,
+        "rmse": 43.279
+      }
+    },
+    "blend": {
+      "avg_temp": {
+        "mae": 2.358,
+        "rmse": 2.994
+      },
+      "humidity": {
+        "mae": 7.726,
+        "rmse": 9.805
+      },
+      "solar": {
+        "mae": 33.648,
+        "rmse": 43.279
+      }
+    }
+  },
+  "test_member_mae": {
+    "11": {
+      "avg_temp": {
+        "mae": 2.413,
+        "rmse": 3.052
+      },
+      "humidity": {
+        "mae": 7.805,
+        "rmse": 9.919
+      },
+      "solar": {
+        "mae": 34.305,
+        "rmse": 44.023
+      }
+    },
+    "23": {
+      "avg_temp": {
+        "mae": 2.384,
+        "rmse": 3.03
+      },
+      "humidity": {
+        "mae": 7.778,
+        "rmse": 9.877
+      },
+      "solar": {
+        "mae": 34.021,
+        "rmse": 43.68
+      }
+    },
+    "37": {
+      "avg_temp": {
+        "mae": 2.381,
+        "rmse": 3.036
+      },
+      "humidity": {
+        "mae": 7.807,
+        "rmse": 9.886
+      },
+      "solar": {
+        "mae": 33.911,
+        "rmse": 43.793
+      }
+    },
+    "51": {
+      "avg_temp": {
+        "mae": 2.383,
+        "rmse": 3.024
+      },
+      "humidity": {
+        "mae": 7.836,
+        "rmse": 9.901
+      },
+      "solar": {
+        "mae": 33.973,
+        "rmse": 43.768
+      }
+    },
+    "71": {
+      "avg_temp": {
+        "mae": 2.397,
+        "rmse": 3.036
+      },
+      "humidity": {
+        "mae": 7.72,
+        "rmse": 9.844
+      },
+      "solar": {
+        "mae": 33.476,
+        "rmse": 43.327
+      }
+    }
+  },
+  "test_hri_mae": {
+    "persistence": 0.07888,
+    "ridge": 0.07651,
+    "mlp_single": 0.07775,
+    "mlp_ensemble": 0.07698,
+    "blend": 0.07692
+  },
+  "test_mae_difference": {
+    "mlp_ensemble_minus_mlp_single": {
+      "avg_temp": {
+        "mae_difference": -0.04,
+        "ci95": [
+          -0.064,
+          -0.017
+        ]
+      },
+      "humidity": {
+        "mae_difference": -0.074,
+        "ci95": [
+          -0.134,
+          -0.018
+        ]
+      },
+      "solar": {
+        "mae_difference": -0.657,
+        "ci95": [
+          -0.937,
+          -0.37
+        ]
+      }
+    },
+    "mlp_ensemble_minus_ridge": {
+      "avg_temp": {
+        "mae_difference": 0.025,
+        "ci95": [
+          -0.002,
+          0.052
+        ]
+      },
+      "humidity": {
+        "mae_difference": -0.095,
+        "ci95": [
+          -0.182,
+          -0.01
+        ]
+      },
+      "solar": {
+        "mae_difference": 0.152,
+        "ci95": [
+          -0.202,
+          0.513
+        ]
+      }
+    },
+    "mlp_ensemble_minus_persistence": {
+      "avg_temp": {
+        "mae_difference": -0.195,
+        "ci95": [
+          -0.284,
+          -0.109
+        ]
+      },
+      "humidity": {
+        "mae_difference": -0.999,
+        "ci95": [
+          -1.215,
+          -0.782
+        ]
+      },
+      "solar": {
+        "mae_difference": -4.498,
+        "ci95": [
+          -5.811,
+          -3.198
+        ]
+      }
+    },
+    "blend_minus_mlp_single": {
+      "avg_temp": {
+        "mae_difference": -0.055,
+        "ci95": [
+          -0.084,
+          -0.027
+        ]
+      },
+      "humidity": {
+        "mae_difference": -0.079,
+        "ci95": [
+          -0.149,
+          -0.015
+        ]
+      },
+      "solar": {
+        "mae_difference": -0.657,
+        "ci95": [
+          -0.937,
+          -0.37
+        ]
+      }
+    },
+    "blend_minus_ridge": {
+      "avg_temp": {
+        "mae_difference": 0.009,
+        "ci95": [
+          -0.009,
+          0.029
+        ]
+      },
+      "humidity": {
+        "mae_difference": -0.1,
+        "ci95": [
+          -0.171,
+          -0.032
+        ]
+      },
+      "solar": {
+        "mae_difference": 0.152,
+        "ci95": [
+          -0.202,
+          0.513
+        ]
+      }
+    },
+    "blend_minus_mlp_ensemble": {
+      "avg_temp": {
+        "mae_difference": -0.015,
+        "ci95": [
+          -0.023,
+          -0.007
+        ]
+      },
+      "humidity": {
+        "mae_difference": -0.005,
+        "ci95": [
+          -0.022,
+          0.012
+        ]
+      },
+      "solar": {
+        "mae_difference": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  }
+}
