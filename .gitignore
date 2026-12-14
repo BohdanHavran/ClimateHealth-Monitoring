@@ -58,3 +58,6 @@ coverage/
 # Local inspection metadata and Graphify extraction cache
 # Internal project documentation stays local.
 docs/
+
+# Graphify cache and manifest (graph copy lives in docs/graphify)
+graphify-out/

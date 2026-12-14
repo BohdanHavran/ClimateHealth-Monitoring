@@ -33,7 +33,7 @@ terraform/
 
 ## Запуск за оточенням
 
-State лежить у S3 (`backend.tf` містить порожній `backend "s3" {}`, решту дає `*_be.config`). HCP Terraform призупинено, тому плани й застосування запускає людина з ключами AWS у власному терміналі.
+State лежить у S3 (`backend.tf` містить порожній `backend "s3" {}`, решту дає `*_be.config`). HCP Terraform не використовується. Plan і apply виконує GitHub Actions (`.github/workflows/terraform-ci.yml`): push у `infrastructure/terraform/**` дає лише plan, apply запускається через Run workflow з `apply = true`, а нові образи з `application-ci.yml` застосовуються автоматично, якщо план змінює тільки `module.service[...]`. Вручну з власного термінала (з ключами AWS):
 
 ```powershell
 cd infrastructure/terraform
@@ -48,7 +48,7 @@ terraform apply tfplan
 
 Два сервіси ECS. `backend` (256 CPU, 1024 МіБ) за замовчуванням працює на хостах EC2 Spot у режимі `bridge` з адресою й виходом у інтернет самого хоста, бо ходить у зовнішні API погоди, а NAT у проєкті немає. `ml` (256 CPU, 512 МіБ) працює в режимі `awsvpc` з власною групою безпеки: порт 8001 відкритий лише для backend. Backend знаходить його за приватним іменем `ml.<проєкт>-<оточення>.internal` (Cloud Map) і звертається за `https://`. Якщо перевести ML на Fargate, йому треба додати egress 443 для ECR і SSM.
 
-Сертифікат ML видає Terraform (`private-tls`). Приватний ключ сервера лежить у state і в SSM SecureString, тому доступ до state треба обмежити; контейнер ML ключ не створює. Хост t3.small дає лише два мережеві інтерфейси задач. `ECS_RESERVED_MEMORY=256`, щоб 1536 МіБ двох задач помістилися на t3.small; запас пам'яті треба перевірити на стенді. Сервіси ще не розгортали, `terraform plan` для нових модулів не запускали.
+Сертифікат ML видає Terraform (`private-tls`). Приватний ключ сервера лежить у state і в SSM SecureString, тому доступ до state треба обмежити; контейнер ML ключ не створює. Хост t3.small дає лише два мережеві інтерфейси задач. `ECS_RESERVED_MEMORY=256`, щоб 1536 МіБ двох задач помістилися на t3.small; з грудня 2026 року обидва сервіси працюють на стенді `dev` (<https://www.climatehealth.dynv6.net>).
 
 Змінні та runbook лишаються в локальній документації.
 
