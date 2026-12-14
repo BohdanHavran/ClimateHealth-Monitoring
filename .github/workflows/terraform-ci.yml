@@ -103,6 +103,8 @@ jobs:
           echo "fingerprint=$($TF show -json tfplan | jq -cS '[.resource_changes[] | {address, change: (.change | {actions, before, after})}]' | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           { echo '### Terraform plan (dev)'; echo '```'; $TF show -no-color tfplan | grep -E '^  # |^Plan:|^No changes'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=Terraform plan::$($TF show -no-color tfplan | grep -E '^Plan:|^No changes')"
+          # Updates and replacements as an annotation, readable without signing in; creations are listed in the summary.
+          echo "::notice title=Terraform updates and replacements::$($TF show -no-color tfplan | grep -E '^  # ' | grep -v 'will be created' | sed 's/^  # //' | paste -sd ';' - | cut -c1-3000)"
       - uses: infracost/actions/setup@57439dfedd082925ec2ea437469312b772518f17 # v5.0.2
         if: env.INFRACOST_API_KEY != ''
         with:
