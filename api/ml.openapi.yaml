@@ -14,7 +14,7 @@ paths:
   /api/v1/forecast:
     post:
       operationId: forecastDailyWeather
-      summary: Прогноз добової погоди моделлю weather-mlp-v2 (не медичний)
+      summary: Прогноз добової погоди моделлю weather-mlp-v3 (ансамбль 5 MLP) (не медичний)
       security:
         - serviceBearer: []
       requestBody:

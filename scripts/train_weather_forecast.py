@@ -28,7 +28,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from ml_pipeline.weather_forecast import (  # noqa: E402
     HORIZON,
-    MODEL_PATH,
     VARIABLES,
     WINDOW,
     WeatherModel,
@@ -55,6 +54,7 @@ START, END = date(2015, 1, 1), date(2026, 12, 13)  # last complete UTC day on 20
 TRAIN_END, VALID_END = date(2022, 12, 31), date(2023, 12, 31)
 MODEL_VERSION = "weather-mlp-v2"
 PREVIOUS_MODEL = ROOT / "models" / "weather_mlp_v1.npz"
+V2_PATH = ROOT / "models" / "weather_mlp_v2.npz"
 # Train-only model of the selection stage: its 2023 residuals calibrate the HRI interval.
 SELECTION_PATH = ROOT / "experiments" / "weather_mlp_v2_selection.npz"
 BLOCK_DAYS, BOOTSTRAP_REPS = 30, 2000
@@ -423,9 +423,10 @@ def main():
             for method in ("mlp", "persistence")
         },
     }
-    MODEL_PATH.parent.mkdir(exist_ok=True)
-    np.savez(MODEL_PATH, info=np.array(json.dumps(info)), **weights)
-    assert WeatherModel().info == info
+    # The served model is the v3 ensemble (evaluate_weather_ensemble.py); v2 keeps its own file.
+    V2_PATH.parent.mkdir(exist_ok=True)
+    np.savez(V2_PATH, info=np.array(json.dumps(info)), **weights)
+    assert WeatherModel(V2_PATH).info == info
     REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     plot_figures(
         curve,

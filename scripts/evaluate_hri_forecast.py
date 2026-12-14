@@ -31,9 +31,11 @@ from ml_pipeline.weather_forecast import (  # noqa: E402
     predict_change,
 )
 
-REPORT = ROOT / "experiments" / "hri_forecast_v2_metrics.json"
-INTERVAL = ROOT / "climate_health" / "hri_interval_v2.json"
-FIGURES = train_script.FIGURES
+# v3: the served model is the five-seed ensemble from evaluate_weather_ensemble.py.
+REPORT = ROOT / "experiments" / "hri_forecast_v3_metrics.json"
+INTERVAL = ROOT / "climate_health" / "hri_interval_v3.json"
+SELECTION_PATH = ROOT / "experiments" / "weather_mlp_v3_selection.npz"
+FIGURES = ROOT / "experiments" / "figures" / "v3"
 LEVEL = 0.9
 # Fuzzy domain in the weather column order: temperature, humidity, solar.
 LOW, HIGH = np.array([-5.0, 30.0, 60.0]), np.array([35.0, 100.0, 300.0])
@@ -175,6 +177,7 @@ def plot_results(report, intervals):
 
 
 def main():
+    FIGURES.mkdir(parents=True, exist_ok=True)
     paths = {n: train_script.download(n, *c) for n, c in train_script.CITIES.items()}
     cities = {n: train_script.load_city(p) for n, p in paths.items()}
     x, y, last, targets, names = train_script.build_examples(cities)
@@ -186,7 +189,7 @@ def main():
 
     with np.load(MODEL_PATH, allow_pickle=False) as data:
         weights = {k: data[k] for k in data.files if k != "info"}
-    with np.load(train_script.SELECTION_PATH, allow_pickle=False) as data:
+    with np.load(SELECTION_PATH, allow_pickle=False) as data:
         selection = {k: data[k] for k in data.files}
     ridge_alpha = json.loads(train_script.REPORT.read_text(encoding="utf-8"))["ridge_alpha"]
     xs = (x - x[fit].mean(0)) / x[fit].std(0)
@@ -216,7 +219,16 @@ def main():
     sel_xs = (x - x[train].mean(0)) / x[train].std(0)
     sel_scale = delta[train].std()
     runs = [
-        (*direct_mlp(seed, sel_xs[train], delta[train] / sel_scale, sel_xs[valid], delta[valid] / sel_scale), seed)
+        (
+            *direct_mlp(
+                seed,
+                sel_xs[train],
+                delta[train] / sel_scale,
+                sel_xs[valid],
+                delta[valid] / sel_scale,
+            ),
+            seed,
+        )
         for seed in train_script.SEEDS
     ]
     _, _, epochs, seed = min(runs, key=lambda run: run[1])

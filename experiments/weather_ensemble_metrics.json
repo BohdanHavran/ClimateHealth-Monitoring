@@ -1,6 +1,6 @@
 {
-  "created_at": "2026-12-14T15:28:30+00:00",
-  "protocol": "1. Selection: the five v2 seeds are trained on 2015-2022 with early stopping on 2023.\n   \"ensemble\" is the mean of their predictions. \"blend\" is w * ensemble + (1 - w) * Ridge,\n   with w from 0, 0.1, ..., 1 chosen per variable by validation (2023) MAE.\n2. Final: every seed is refit on 2015-2023 with its own epoch count, Ridge with the v2 alpha,\n   and the candidates are scored once on the test period (2024 onwards).",
+  "created_at": "2026-12-14T15:33:38+00:00",
+  "protocol": "1. Selection: the five v2 seeds are trained on 2015-2022 with early stopping on 2023.\n   \"ensemble\" is the mean of their predicted changes, then clipped to physical bounds. \"blend\" is w * ensemble + (1 - w) * Ridge,\n   with w from 0, 0.1, ..., 1 chosen per variable by validation (2023) MAE.\n2. Final: every seed is refit on 2015-2023 with its own epoch count, Ridge with the v2 alpha,\n   and the candidates are scored once on the test period (2024 onwards).",
   "split_examples": {
     "train": 29140,
     "valid": 3650,

@@ -1,0 +1,12 @@
+{
+  "model_version": "weather-mlp-v3+d51bf91307d0",
+  "level": 0.9,
+  "calibration": "2023",
+  "quantiles": {
+    "winter": 0.10987,
+    "spring": 0.24644,
+    "summer": 0.22076,
+    "autumn": 0.27723
+  },
+  "test_coverage": 0.9022
+}

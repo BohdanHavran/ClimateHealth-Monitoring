@@ -13,7 +13,13 @@ from fastapi.testclient import TestClient
 from climate_health.hri_interval import SEASONS, conformal_quantile, interval_for, season_of
 from climate_health.ml_client import MLClient
 from climate_health.open_meteo import OpenMeteoProvider
-from ml_pipeline.weather_forecast import MODEL_PATH, WINDOW, WeatherModel, feature_vector
+from ml_pipeline.weather_forecast import (
+    MODEL_PATH,
+    WINDOW,
+    WeatherModel,
+    feature_vector,
+    predict_change,
+)
 from ml_service.app import app
 
 
@@ -46,6 +52,22 @@ class WeatherModelTests(unittest.TestCase):
         for lat, rows in ((40.7, history()), (49.84, gap), (49.84, nan), (49.84, history()[1:])):
             with self.assertRaises(ValueError):
                 model.forecast(lat, 24.03, rows)
+
+    def test_saved_ensemble_is_the_mean_of_its_members(self):
+        with np.load(MODEL_PATH, allow_pickle=False) as data:
+            weights = {key: data[key] for key in data.files if key != "info"}
+        features = feature_vector(np.tile([1.0, 80.0, 40.0], (7, 1)), date(2026, 1, 9), 49.8, 24.0)
+        shared = {k: weights[k] for k in ("x_mean", "x_scale", "y_mean", "y_scale", "layers")}
+        members = [
+            predict_change(
+                shared | {k[len(f"m{m}_") :]: v for k, v in weights.items() if k.startswith(f"m{m}_")},
+                features,
+            )
+            for m in range(int(weights["members"]))
+        ]
+        self.assertEqual(len(members), 5)
+        self.assertFalse(np.allclose(members[0], members[1]))
+        self.assertTrue(np.allclose(predict_change(weights, features), np.mean(members, axis=0)))
 
     def test_feature_order(self):
         window = np.arange(21).reshape(7, 3)
@@ -114,7 +136,7 @@ class IntervalTests(unittest.TestCase):
             retrained = Path(folder) / "model.npz"
             with np.load(MODEL_PATH, allow_pickle=False) as data:
                 weights = {key: data[key] for key in data.files}
-            weights["b0"] = weights["b0"] + 0.001
+            weights["m0_b0"] = weights["m0_b0"] + 0.001
             np.savez(retrained, **weights)
             version = WeatherModel(retrained).version
         self.assertNotEqual(version, WeatherModel().version)

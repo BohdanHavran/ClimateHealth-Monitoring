@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 SEASONS = ("winter", "spring", "summer", "autumn")
-CALIBRATION_PATH = Path(__file__).with_name("hri_interval_v2.json")
+CALIBRATION_PATH = Path(__file__).with_name("hri_interval_v3.json")
 
 
 def season_of(day):

@@ -17,7 +17,7 @@ WINDOW = 7  # complete days given to the model
 HORIZON = 2  # days after the last complete day, i.e. "tomorrow"
 # Training area; coordinates outside it are refused rather than extrapolated.
 AREA = {"lat": (44.0, 52.5), "lon": (22.0, 40.5)}
-MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "weather_mlp_v2.npz"
+MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "weather_mlp_v3.npz"
 
 
 def check_area(lat, lon):
@@ -71,7 +71,24 @@ def clip_physical(values):
 
 
 def predict_change(weights, features):
-    """ReLU MLP forward pass; returns the change from the last complete day."""
+    """ReLU MLP forward pass; returns the change from the last complete day.
+
+    An ensemble file holds shared scaling and the layers of each member as m<k>_w<i>, m<k>_b<i>;
+    its forecast is the mean of the members.
+    """
+    if "members" in weights:
+        shared = {k: weights[k] for k in ("x_mean", "x_scale", "y_mean", "y_scale", "layers")}
+        return np.mean(
+            [
+                predict_change(
+                    shared
+                    | {k.split("_", 1)[1]: v for k, v in weights.items() if k.startswith(f"m{m}_")},
+                    features,
+                )
+                for m in range(int(weights["members"]))
+            ],
+            axis=0,
+        )
     hidden = (features - weights["x_mean"]) / weights["x_scale"]
     layers = int(weights["layers"])
     for index in range(layers):
