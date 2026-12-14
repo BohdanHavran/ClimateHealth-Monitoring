@@ -18,6 +18,7 @@ class RoutesTest(unittest.TestCase):
             response = self.client.get('/health/live')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json(), {'status': 'ok', 'service': 'backend'})
+        self.assertEqual(response.headers['X-Content-Type-Options'], 'nosniff')
 
     def test_readiness_reports_database_failure_without_details(self):
         with patch.object(climat, 'get_db', side_effect=RuntimeError('sensitive detail')):

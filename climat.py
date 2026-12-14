@@ -405,6 +405,12 @@ def generate_plots(results):
 # Pages
 # =========================
 
+@app.after_request
+def no_content_sniffing(response):
+    response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+    return response
+
+
 @app.get('/health/live')
 def liveness():
     return jsonify(status='ok', service='backend')
