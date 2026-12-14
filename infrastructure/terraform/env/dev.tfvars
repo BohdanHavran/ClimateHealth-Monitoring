@@ -68,7 +68,7 @@ services = {
     type    = "external"
     enabled = true
     # tag 2d4c0f88b4311ec4c83e592bf1077bbd2aa6a6dd
-    image = "271825827351.dkr.ecr.eu-north-1.amazonaws.com/climatehealth-dev-backend:b259dfa1ab6b02f3757881cbea8ee420788eadc7"
+    image = "271825827351.dkr.ecr.eu-north-1.amazonaws.com/climatehealth-dev-backend:211934913eb1abb02debf498403c6850e0634dd8"
 
     cpu           = 256
     memory        = 1024
