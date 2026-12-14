@@ -119,6 +119,10 @@ jobs:
           rm -f "$RUNNER_TEMP/plan.json"
           if [[ $code != 0 ]]; then echo "::warning title=Infracost::$(tr '\n' ' ' < "$RUNNER_TEMP/cost.err" | cut -c1-900)"; exit "$code"; fi
           { echo '### Monthly cost (Infracost list prices, usage-based items not included)'; echo '```'; cat "$RUNNER_TEMP/cost.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # Infracost maps MySQL 8.4 to its 8.0 Extended Support dates and ignores engine_lifecycle_support (modules/mysql opts out).
+          if grep -q 'Extended support' "$RUNNER_TEMP/cost.txt"; then
+            echo "::warning title=Infracost::'Extended support' on RDS is a false positive: MySQL 8.4 is in standard support and modules/mysql sets open-source-rds-extended-support-disabled. Subtract it from the total."
+          fi
           echo "::notice title=Infracost::$(grep -iE 'OVERALL TOTAL' "$RUNNER_TEMP/cost.txt" | tr -s ' ')"
 
   apply:
