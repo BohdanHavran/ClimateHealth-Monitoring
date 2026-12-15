@@ -4,6 +4,7 @@ import type { ClimateInputs, Forecast, Place } from './monitoring-api'
 import { CoordinatesForm, PlaceSearch } from './PlaceSearch'
 import { HealthAdvice } from './HealthAdvice'
 import { HriScale } from './HriScale'
+import { WeekForecast } from './WeekForecast'
 
 const columns: { key: keyof ClimateInputs; label: string; unit: string; digits: number }[] = [
   { key: 'avg_temp', label: 'Температура', unit: '°C', digits: 1 },
@@ -41,6 +42,7 @@ export function ForecastPage() {
         {forecast.hri.clipped &&<p className="quality-note">Частина прогнозованих значень виходить за межі, які враховує індекс, тому для HRI взято найближчі допустимі.</p>}
         <HealthAdvice values={forecast.values} hri={forecast.hri.hri} basis="За прогнозованими середніми значеннями на добу." />
       </div></section>
+      <WeekForecast place={place} />
       <section className="panel"><div className="panel-heading"><div><h2>Погода за останній тиждень і прогноз</h2><p>Дані Open-Meteo</p></div></div><div className="panel-body table-scroll"><table><thead><tr><th scope="col">Доба</th>{columns.map(c => <th scope="col" key={c.key}>{c.label}, {c.unit}</th>)}</tr></thead><tbody>
         {forecast.history.map(row => <tr key={row.date}><th scope="row">{day(row.date)}</th>{columns.map(c => <td key={c.key}>{row[c.key].toFixed(c.digits)}</td>)}</tr>)}
         <tr><th scope="row">{day(forecast.target_date)} · прогноз</th>{columns.map(c => <td key={c.key}><strong>{forecast.values[c.key].toFixed(c.digits)}</strong></td>)}</tr></tbody></table></div></section>

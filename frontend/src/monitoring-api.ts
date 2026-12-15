@@ -61,6 +61,20 @@ export async function getForecast(place: Pick<Place, 'lat' | 'lon'>, signal?: Ab
   }
   return data as Forecast
 }
+export type WeekDay = { day: number; target_date: string; values: ClimateInputs; hri: HriResult; hri_interval: Forecast['hri_interval'] }
+export type WeekForecast = { history: Forecast['history']; days: WeekDay[]; medical_prediction: false }
+export async function getWeekForecast(place: Pick<Place, 'lat' | 'lon'>, signal?: AbortSignal): Promise<WeekForecast> {
+  const { data } = await request('/forecast/week?' + new URLSearchParams({ lat: String(place.lat), lon: String(place.lon) }), { signal })
+  if (!object(data) || data.medical_prediction !== false
+    || !Array.isArray(data.history) || data.history.length !== 7 || !data.history.every(r => inputs(r) && typeof r.date === 'string')
+    || !Array.isArray(data.days) || data.days.length !== 7 || !data.days.every((d, i) => object(d) && d.day === i + 1
+      && typeof d.target_date === 'string' && Number.isFinite(Date.parse(d.target_date)) && inputs(d.values)
+      && object(d.hri) && finite(d.hri.hri) && d.hri.hri >= 0 && d.hri.hri <= 1
+      && (d.hri_interval === null || (object(d.hri_interval) && finite(d.hri_interval.low) && finite(d.hri_interval.high))))) {
+    throw new Error('Некоректний результат тижневого прогнозу.')
+  }
+  return data as WeekForecast
+}
 export async function calculateHri(values: ClimateInputs, signal?: AbortSignal): Promise<HriResult> {
   const { data } = await request('/hri', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values), signal })
   if (!object(data) || !finite(data.hri) || data.hri < 0 || data.hri > 1 || !inputs(data.inputs) || !inputs(data.effective_inputs)
