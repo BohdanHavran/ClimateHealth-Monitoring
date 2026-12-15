@@ -8,7 +8,6 @@ export function WeatherDetails({ weather }: { weather: Weather }) {
   return <div className="weather-details"><div className="metric-grid"><div><span>Температура</span><strong>{weather.avg_temp.toFixed(1)} <small>°C</small></strong></div><div><span>Вологість</span><strong>{weather.humidity.toFixed(0)} <small>%</small></strong></div><div><span>Сонячна радіація</span><strong>{weather.solar.toFixed(0)} <small>W/m²</small></strong></div></div>
     <p className="data-caption">Погода на {localTime(weather.data_time)} · оновлено {localTime(weather.fetched_at)}</p>
     <p className="data-caption"><a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
-    <p className="quality-note">Це розрахунок погодної моделі Open-Meteo, а не показання метеостанції. Радіація — середнє за короткий проміжок перед цим часом.</p>
     {weather.quality_issues.includes('data_time:stale') && <p className="inline-error">Ці дані вже застаріли. Оновіть погоду.</p>}</div>
 }
 

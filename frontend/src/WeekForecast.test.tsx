@@ -26,7 +26,7 @@ describe('7-day risk forecast', () => {
     expect(rows).toHaveLength(8)
     expect(rows[1]).toHaveTextContent(/16\.12.*завтра.*-1\.3.*84.*28.*0\.13 · низький.*0\.01–0\.23/)
     expect(rows[7]).toHaveTextContent('—')
-    expect(screen.getByText(/Що далі день, то менша точність/)).toHaveTextContent('Не медичний прогноз')
+    expect(screen.getByText(/Що далі день, то менша точність/)).toHaveTextContent('Не медичний діагноз')
     expect(await screen.findByText('Тестовий графік')).toBeInTheDocument()
     expect(screen.getAllByRole('region', { name: 'Поради для здоров’я' })).toHaveLength(1)
   })

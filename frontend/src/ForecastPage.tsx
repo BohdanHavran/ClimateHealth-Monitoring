@@ -29,8 +29,8 @@ export function ForecastPage() {
     catch (e) { if (!active.signal.aborted) setError(e instanceof Error ? e.message : 'Прогноз недоступний.') }
     finally { if (!active.signal.aborted) setLoading(false) }
   }
-  return <><div className="page-heading"><div><p className="eyebrow">ПРОГНОЗ НА ЗАВТРА</p><h1>Прогноз погоди та HRI</h1><p className="subtitle">Середня температура, вологість і радіація на завтра та індекс погодного ризику HRI для вибраного міста.</p></div></div>
-    <section className="provenance"><strong>Прогнозується погода, а не здоров’я</strong><p>Прогноз робить нейромережа, навчена на погоді міст України за минулі роки. HRI не є медично підтвердженою ймовірністю захворювання.</p></section>
+  return <><div className="page-heading"><div><p className="eyebrow">ПРОГНОЗ НА ЗАВТРА</p><h1>Прогноз погоди та HRI</h1><p className="subtitle">Погода та індекс погодного ризику HRI на завтра й 7 днів і поради для здоров’я для вибраного міста.</p></div></div>
+    <section className="provenance"><strong>Ризик за кліматичними умовами та поради для здоров’я</strong><p>Нейромережа, навчена на погоді міст України за минулі роки, прогнозує умови; за ними система рахує HRI й підказує, як берегти здоров’я. Це не медичний діагноз і не ймовірність захворювання.</p></section>
     <section className="panel"><div className="panel-heading"><div><h2>Місце прогнозу</h2><p>Знайдіть населений пункт в Україні</p></div></div><div className="panel-body"><PlaceSearch onSelect={select} /><CoordinatesForm summary="Прогноз за координатами" action="Вибрати координати" onSubmit={select} />
       <div className="selected-place"><span><strong>{place.name}</strong><small>{place.lat.toFixed(4)}, {place.lon.toFixed(4)}</small></span><button onClick={load} disabled={loading}>{loading ? 'Обчислення…' : 'Отримати прогноз'}</button></div>
       {loading && <p role="status">Рахуємо прогноз…</p>}
@@ -39,7 +39,6 @@ export function ForecastPage() {
       <section className="panel result-panel" aria-label="Прогноз на добу"><div className="panel-heading"><div><h2>Прогноз на {day(forecast.target_date)}</h2><p>Середні значення за добу</p></div></div><div className="panel-body">
         <div className="metric-grid">{columns.map(c => <div key={c.key}><span>{c.label}</span><strong>{forecast.values[c.key].toFixed(c.digits)} <small>{c.unit}</small></strong></div>)}</div>
         <p>HRI за прогнозом на завтра</p><HriScale value={forecast.hri.hri} label="Прогнозний індекс HRI" />
-        {forecast.hri.clipped &&<p className="quality-note">Частина прогнозованих значень виходить за межі, які враховує індекс, тому для HRI взято найближчі допустимі.</p>}
         <HealthAdvice values={forecast.values} hri={forecast.hri.hri} basis="За прогнозованими середніми значеннями на добу." />
       </div></section>
       <WeekForecast place={place} />
