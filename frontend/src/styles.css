@@ -122,3 +122,5 @@ footer { border-top:1px solid var(--color-border); margin-top:2.5rem; padding:1.
 @media(prefers-reduced-motion:reduce) {
  *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; }
 }
+.health-advice { margin-top:1.5rem; border-top:1px solid var(--color-border); padding-top:1rem; }
+.health-advice li { margin-bottom:.4rem; }

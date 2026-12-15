@@ -5,6 +5,7 @@ import type { HriResult, Place, Weather } from './monitoring-api'
 import type { Bounds } from './LeafletMap'
 import { PlaceSearch } from './PlaceSearch'
 import { WeatherPanel } from './WeatherPanel'
+import { HealthAdvice } from './HealthAdvice'
 import { HRI_HINT, hriLevel } from './HriScale'
 
 const LeafletMap = lazy(() => import('./LeafletMap').then(module => ({ default: module.LeafletMap })))
@@ -52,6 +53,6 @@ export function MapPage() {
       <details><summary>Список населених пунктів — {places.length} з відповіді</summary><ul className="place-results">{places.map(place => <li key={place.id}><button className="secondary" aria-pressed={place.id === selected?.id} onClick={() => choose(place)}>{place.name}<small>{place.lat.toFixed(4)}, {place.lon.toFixed(4)}</small></button></li>)}</ul></details>
     </div></section>
     {selected ? <><WeatherPanel key={selected.id} selectedPlace={selected} onWeather={analyze} />
-      <section className="panel"><div className="panel-body"><h2>HRI для {selected.name}</h2>{!weather && !hriError && <p className="data-caption">HRI з’явиться, щойно завантажиться погода.</p>}{hriLoading && <p role="status">Рахуємо HRI…</p>}{hriError && <><p role="alert">{hriError}</p><button onClick={() => weather && analyze(weather)}>Повторити розрахунок</button></>}{hri && <><p className="map-hri-result">Індекс HRI: <strong>{hri.hri.toFixed(2)}</strong> · рівень {hriLevel(hri.hri)}{hri.clipped && ' · частина значень за межами, які враховує індекс'}. Не медичний прогноз.</p><p className="data-caption">{HRI_HINT}</p></>}</div></section></> : <p className="empty-hint">Виберіть маркер, місто зі списку або результат пошуку, щоб переглянути погоду та HRI.</p>}
+      <section className="panel"><div className="panel-body"><h2>HRI для {selected.name}</h2>{!weather && !hriError && <p className="data-caption">HRI з’явиться, щойно завантажиться погода.</p>}{hriLoading && <p role="status">Рахуємо HRI…</p>}{hriError && <><p role="alert">{hriError}</p><button onClick={() => weather && analyze(weather)}>Повторити розрахунок</button></>}{hri && <><p className="map-hri-result">Індекс HRI: <strong>{hri.hri.toFixed(2)}</strong> · рівень {hriLevel(hri.hri)}{hri.clipped && ' · частина значень за межами, які враховує індекс'}. Не медичний прогноз.</p><p className="data-caption">{HRI_HINT}</p><HealthAdvice values={hri.inputs} hri={hri.hri} basis="За погодою зараз." /></>}</div></section></> : <p className="empty-hint">Виберіть маркер, місто зі списку або результат пошуку, щоб переглянути погоду та HRI.</p>}
   </>
 }

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { calculateHri } from './monitoring-api'
 import type { HriResult, Weather } from './monitoring-api'
 import { WeatherPanel } from './WeatherPanel'
+import { HealthAdvice } from './HealthAdvice'
 import { HriScale } from './HriScale'
 
 export function HriPage() {
@@ -44,6 +45,6 @@ export function HriPage() {
       <p className="data-caption">Джерело параметрів: {origin}</p><button disabled={loading}>{loading ? 'Обчислення…' : 'Розрахувати HRI'}</button>
       {loading && <p role="status">Рахуємо HRI…</p>}{error && <p role="alert" className="inline-error">{error}</p>}
     </form></section>
-    <section className="panel result-panel" aria-label="Результат HRI"><div className="panel-heading"><h2>Результат аналізу</h2></div><div className="panel-body">{result ? <><HriScale value={result.hri} label="Числовий індекс HRI" /><p className="quality-note">{result.clipped ? 'Частину параметрів обрізано до меж, які враховує індекс. Нижче — значення, з якими його пораховано.' : 'Усі значення в межах, які враховує індекс.'}</p><dl className="effective-inputs"><dt>Температура для розрахунку</dt><dd>{result.effective_inputs.avg_temp} °C</dd><dt>Радіація для розрахунку</dt><dd>{result.effective_inputs.solar} W/m²</dd><dt>Вологість для розрахунку</dt><dd>{result.effective_inputs.humidity} %</dd></dl></> : <p className="empty-hint">Результат з’явиться після успішного розрахунку. До цього значення індексу не підставляється.</p>}</div></section></div>
+    <section className="panel result-panel" aria-label="Результат HRI"><div className="panel-heading"><h2>Результат аналізу</h2></div><div className="panel-body">{result ? <><HriScale value={result.hri} label="Числовий індекс HRI" /><p className="quality-note">{result.clipped ? 'Частину параметрів обрізано до меж, які враховує індекс. Нижче — значення, з якими його пораховано.' : 'Усі значення в межах, які враховує індекс.'}</p><dl className="effective-inputs"><dt>Температура для розрахунку</dt><dd>{result.effective_inputs.avg_temp} °C</dd><dt>Радіація для розрахунку</dt><dd>{result.effective_inputs.solar} W/m²</dd><dt>Вологість для розрахунку</dt><dd>{result.effective_inputs.humidity} %</dd></dl><HealthAdvice values={result.inputs} hri={result.hri} basis="За значеннями, з якими рахували HRI." /></> : <p className="empty-hint">Результат з’явиться після успішного розрахунку. До цього значення індексу не підставляється.</p>}</div></section></div>
   </>
 }
