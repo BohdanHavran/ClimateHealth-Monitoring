@@ -2,7 +2,7 @@ import { hriLevel } from './HriScale'
 import type { ClimateInputs } from './monitoring-api'
 
 // +7 and below zero come from the MOZ pages (hypothermia is possible at +7; sub-zero air is dangerous).
-const COLD_C = 7
+export const COLD_C = 7
 const FROST_C = 0
 // Project choices, the sources give no number: a hot day or hour, strong sun, and humidity that worsens cold or heat.
 const HEAT_C = 25

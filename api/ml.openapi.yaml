@@ -72,6 +72,75 @@ paths:
         '413': {description: Тіло понад 256 KiB.}
         '422': {description: Некоректна історія або точка поза територією навчання.}
         '503': {description: Файл моделі недоступний.}
+  /api/v1/forecast/ari:
+    post:
+      operationId: forecastWeeklyAri
+      summary: Тижневий прогноз ГРВІ моделлю ari-mlp-v1 (ансамбль 5 MLP), популяційний показник
+      security:
+        - serviceBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [history]
+              additionalProperties: false
+              properties:
+                history:
+                  type: array
+                  description: Три послідовні опубліковані тижні (понеділки), від старішого.
+                  minItems: 3
+                  maxItems: 3
+                  items:
+                    type: object
+                    required: [week_start, rate_per_100k]
+                    properties:
+                      week_start: {type: string, format: date}
+                      rate_per_100k: {type: number, minimum: 0, exclusiveMinimum: true}
+      responses:
+        '200': {description: 'model_version, week_start (два тижні після останнього), rate_per_100k'}
+        '401': {description: Автентифікація відсутня або не пройдена.}
+        '413': {description: Тіло понад 256 KiB.}
+        '422': {description: Неповна або непослідовна історія.}
+        '503': {description: Файл моделі недоступний.}
+  /api/v1/forecast/ari/weather:
+    post:
+      operationId: forecastWeeklyAriWithWeather
+      summary: Порівняльний тижневий прогноз ГРВІ моделлю ari-mlp-weather-v1 (з погодою)
+      description: >-
+        history як у /api/v1/forecast/ari; weather — два тижні перед прогнозним. На тестовому
+        періоді похибка цієї моделі більша, ніж моделі без погоди.
+      security:
+        - serviceBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [history, weather]
+              additionalProperties: false
+              properties:
+                history: {type: array, minItems: 3, maxItems: 3, items: {type: object}}
+                weather:
+                  type: array
+                  minItems: 2
+                  maxItems: 2
+                  items:
+                    type: object
+                    required: [week_start, temperature_c, humidity_pct, precipitation_mm_per_day]
+                    properties:
+                      week_start: {type: string, format: date}
+                      temperature_c: {type: number, minimum: -60, maximum: 60}
+                      humidity_pct: {type: number, minimum: 0, maximum: 100}
+                      precipitation_mm_per_day: {type: number, minimum: 0, maximum: 500}
+      responses:
+        '200': {description: 'model_version, week_start, rate_per_100k'}
+        '401': {description: Автентифікація відсутня або не пройдена.}
+        '413': {description: Тіло понад 256 KiB.}
+        '422': {description: Неповна історія або погода не тих тижнів.}
+        '503': {description: Файл моделі недоступний.}
   /api/v1/predict:
     post:
       operationId: predictAggregatedHealthOutcome

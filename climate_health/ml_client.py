@@ -17,6 +17,7 @@ FORECAST_BOUNDS = {"avg_temp": (-100, 70), "humidity": (0, 100), "solar": (0, 16
 METHODS = ("mlp", "persistence")  # test MAE sources of the next-day forecast
 # The Backend image has no ml_pipeline, so the week's shape is part of this contract.
 WEEK_DAYS, FIRST_OFFSET = 7, 2
+ARI_HORIZON_WEEKS = 2
 
 
 def checked_version(version):
@@ -168,6 +169,25 @@ class MLClient:
             return {"days": [{"day": i + 1, **row} for i, row in enumerate(rows)]}
 
         return self._forecast("/api/v1/forecast/week", payload, days)
+
+    def forecast_ari(self, history, weather=None):
+        """Weekly ARI forecast; the answer must be for the week the history implies."""
+
+        def parse(body):
+            newest = date.fromisoformat(history[-1]["week_start"])
+            target = newest + timedelta(weeks=ARI_HORIZON_WEEKS)
+            if body["week_start"] != target.isoformat():
+                raise ValueError("week_start")
+            return {
+                "week_start": target.isoformat(),
+                "week_end": (target + timedelta(days=6)).isoformat(),
+                "rate_per_100k": finite_number(body["rate_per_100k"], "rate", 0, 1e5),
+            }
+
+        if weather is None:
+            return self._forecast("/api/v1/forecast/ari", {"history": history}, parse)
+        payload = {"history": history, "weather": weather}
+        return self._forecast("/api/v1/forecast/ari/weather", payload, parse)
 
     def _forecast(self, path, payload, parse):
         response, reason = self._post(path, payload)

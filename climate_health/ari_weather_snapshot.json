@@ -1,0 +1,195 @@
+{
+ "source_url": "https://archive-api.open-meteo.com/v1/archive",
+ "query": {
+  "latitude": "50.45,49.99,46.48,48.46,47.84,49.84",
+  "longitude": "30.52,36.23,30.72,35.05,35.14,24.03",
+  "start_date": "2026-05-18",
+  "end_date": "2026-12-14",
+  "daily": "temperature_2m_mean,relative_humidity_2m_mean,precipitation_sum",
+  "timezone": "Europe/Kyiv"
+ },
+ "license": "CC-BY-4.0",
+ "retrieved_at": "2026-12-15T01:32:41+00:00",
+ "weeks": [
+  {
+   "week_start": "2026-05-18",
+   "temperature_c": 20.628,
+   "humidity_pct": 61.751,
+   "precipitation_mm_per_day": 1.94
+  },
+  {
+   "week_start": "2026-05-25",
+   "temperature_c": 15.419,
+   "humidity_pct": 59.736,
+   "precipitation_mm_per_day": 2.243
+  },
+  {
+   "week_start": "2026-06-01",
+   "temperature_c": 18.762,
+   "humidity_pct": 65.158,
+   "precipitation_mm_per_day": 2.569
+  },
+  {
+   "week_start": "2026-06-08",
+   "temperature_c": 20.214,
+   "humidity_pct": 67.938,
+   "precipitation_mm_per_day": 3.367
+  },
+  {
+   "week_start": "2026-06-15",
+   "temperature_c": 19.841,
+   "humidity_pct": 58.946,
+   "precipitation_mm_per_day": 1.153
+  },
+  {
+   "week_start": "2026-06-22",
+   "temperature_c": 24.176,
+   "humidity_pct": 51.602,
+   "precipitation_mm_per_day": 0.351
+  },
+  {
+   "week_start": "2026-06-29",
+   "temperature_c": 24.866,
+   "humidity_pct": 55.853,
+   "precipitation_mm_per_day": 1.915
+  },
+  {
+   "week_start": "2026-07-06",
+   "temperature_c": 19.093,
+   "humidity_pct": 67.574,
+   "precipitation_mm_per_day": 3.751
+  },
+  {
+   "week_start": "2026-07-13",
+   "temperature_c": 22.361,
+   "humidity_pct": 61.758,
+   "precipitation_mm_per_day": 1.46
+  },
+  {
+   "week_start": "2026-07-20",
+   "temperature_c": 20.773,
+   "humidity_pct": 64.49,
+   "precipitation_mm_per_day": 2.781
+  },
+  {
+   "week_start": "2026-07-27",
+   "temperature_c": 22.275,
+   "humidity_pct": 57.307,
+   "precipitation_mm_per_day": 1.492
+  },
+  {
+   "week_start": "2026-08-03",
+   "temperature_c": 27.122,
+   "humidity_pct": 52.732,
+   "precipitation_mm_per_day": 0.834
+  },
+  {
+   "week_start": "2026-08-10",
+   "temperature_c": 21.766,
+   "humidity_pct": 50.429,
+   "precipitation_mm_per_day": 0.055
+  },
+  {
+   "week_start": "2026-08-17",
+   "temperature_c": 23.32,
+   "humidity_pct": 54.993,
+   "precipitation_mm_per_day": 1.125
+  },
+  {
+   "week_start": "2026-08-24",
+   "temperature_c": 19.735,
+   "humidity_pct": 58.655,
+   "precipitation_mm_per_day": 1.012
+  },
+  {
+   "week_start": "2026-08-31",
+   "temperature_c": 20.413,
+   "humidity_pct": 60.618,
+   "precipitation_mm_per_day": 1.797
+  },
+  {
+   "week_start": "2026-09-07",
+   "temperature_c": 17.907,
+   "humidity_pct": 67.024,
+   "precipitation_mm_per_day": 1.642
+  },
+  {
+   "week_start": "2026-09-14",
+   "temperature_c": 16.743,
+   "humidity_pct": 72.498,
+   "precipitation_mm_per_day": 0.971
+  },
+  {
+   "week_start": "2026-09-21",
+   "temperature_c": 13.795,
+   "humidity_pct": 76.993,
+   "precipitation_mm_per_day": 5.144
+  },
+  {
+   "week_start": "2026-09-28",
+   "temperature_c": 13.071,
+   "humidity_pct": 68.387,
+   "precipitation_mm_per_day": 0.047
+  },
+  {
+   "week_start": "2026-10-05",
+   "temperature_c": 14.612,
+   "humidity_pct": 72.937,
+   "precipitation_mm_per_day": 0.79
+  },
+  {
+   "week_start": "2026-10-12",
+   "temperature_c": 12.093,
+   "humidity_pct": 86.484,
+   "precipitation_mm_per_day": 4.627
+  },
+  {
+   "week_start": "2026-10-19",
+   "temperature_c": 12.649,
+   "humidity_pct": 81.695,
+   "precipitation_mm_per_day": 2.653
+  },
+  {
+   "week_start": "2026-10-26",
+   "temperature_c": 9.782,
+   "humidity_pct": 76.181,
+   "precipitation_mm_per_day": 2.411
+  },
+  {
+   "week_start": "2026-11-02",
+   "temperature_c": 5.112,
+   "humidity_pct": 80.083,
+   "precipitation_mm_per_day": 0.522
+  },
+  {
+   "week_start": "2026-11-09",
+   "temperature_c": 5.039,
+   "humidity_pct": 82.732,
+   "precipitation_mm_per_day": 2.338
+  },
+  {
+   "week_start": "2026-11-16",
+   "temperature_c": 6.167,
+   "humidity_pct": 85.449,
+   "precipitation_mm_per_day": 4.909
+  },
+  {
+   "week_start": "2026-11-23",
+   "temperature_c": -0.11,
+   "humidity_pct": 79.341,
+   "precipitation_mm_per_day": 1.816
+  },
+  {
+   "week_start": "2026-11-30",
+   "temperature_c": -4.214,
+   "humidity_pct": 78.683,
+   "precipitation_mm_per_day": 0.58
+  },
+  {
+   "week_start": "2026-12-07",
+   "temperature_c": -1.976,
+   "humidity_pct": 88.235,
+   "precipitation_mm_per_day": 2.658
+  }
+ ]
+}

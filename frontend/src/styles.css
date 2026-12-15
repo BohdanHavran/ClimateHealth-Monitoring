@@ -7,7 +7,7 @@
  --color-primary:var(--green-800); --color-text:var(--slate-950); --color-muted:var(--slate-600);
  --color-surface:var(--white); --color-background:var(--slate-50); --color-border:var(--slate-200); --color-focus:#155c96;
  --button-bg:var(--color-primary); --card-padding:var(--space-6); --radius:12px;
- font-family:system-ui,-apple-system,'Segoe UI',sans-serif; font-size:16px; color:var(--color-text); background:var(--color-background); font-synthesis:none; line-height:1.55;
+ font-family:system-ui,-apple-system,'Segoe UI',sans-serif; font-size:clamp(16px,calc(.5vw + 9px),19px); color:var(--color-text); background:var(--color-background); font-synthesis:none; line-height:1.55;
 }
 * { box-sizing:border-box; }
 body { margin:0; }
@@ -48,7 +48,7 @@ aside nav { position:static; }
 .sidebar-note { margin:4rem 1rem 1rem; border-top:1px solid var(--color-border); padding-top:1.5rem; color:var(--color-muted); font-size:.8125rem; }
 .sidebar-note strong { display:block; color:var(--color-text); margin:.5rem 0; }
 .sidebar-note span { display:block; padding-top:.5rem; }
-main { overflow-wrap:anywhere; padding:2.5rem clamp(1.5rem,3.5vw,4rem); min-width:0; max-width:1600px; width:100%; margin-inline:auto; }
+main { overflow-wrap:anywhere; padding:2.5rem clamp(1.5rem,3.5vw,4rem); min-width:0; max-width:72rem; width:100%; margin-inline:auto; }
 .page-heading { display:flex; align-items:center; justify-content:space-between; gap:1.5rem; margin-bottom:var(--space-6); }
 .eyebrow { color:var(--color-primary); font-size:.75rem; font-weight:750; letter-spacing:.12em; margin:0 0 .6rem; }
 .subtitle { color:var(--color-muted); margin:.75rem 0 0; font-size:.9375rem; max-width:70ch; }
@@ -123,4 +123,23 @@ footer { border-top:1px solid var(--color-border); margin-top:2.5rem; padding:1.
  *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; }
 }
 .health-advice { margin-top:1.5rem; border-top:1px solid var(--color-border); padding-top:1rem; }
-.health-advice li { margin-bottom:.4rem; }
+.panel-body > .health-advice:first-child { margin-top:0; border-top:0; padding-top:0; }
+.health-advice ul { columns:2 24rem; column-gap:3rem; padding-left:1.25rem; }
+.health-advice li { margin-bottom:.4rem; break-inside:avoid; }
+@media(min-width:761px) { .history-panel .table-scroll { max-height:70vh; } }
+.history-panel thead th { position:sticky; top:0; }
+/* Laptop and projector heights: less chrome above the first result. */
+@media(min-width:761px) and (max-height:900px) {
+ .topbar { min-height:60px; padding-block:.6rem; }
+ main { padding-top:1.25rem; }
+ .page-heading { margin-bottom:1rem; }
+ .provenance { margin-bottom:1rem; padding-block:.75rem; }
+ .panel { margin-bottom:1rem; }
+ .sidebar-note { margin-top:2rem; }
+}
+@media(max-width:760px) {
+ td,th { padding:.6rem .5rem; }
+}
+.day-note { font-size:inherit; }
+@media(max-width:760px) { .day-note { display:block; } }
+@media(max-width:760px) { .chart.ari-chart { height:400px; } }

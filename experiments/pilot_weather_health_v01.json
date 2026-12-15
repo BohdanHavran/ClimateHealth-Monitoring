@@ -1,0 +1,1323 @@
+{
+ "status": "research_pilot_not_deployed_association_only",
+ "target": "weekly ARI cases per 100k covered population, Ukraine national, ISO week t",
+ "issue_time": "Monday of week t; health lags >= 2 weeks, observed weather lags >= 1 week",
+ "health_source": "WHO FluID (VIW_FID_EPI), COUNTRY_CODE=UKR, AGEGROUP=ALL, ARI_CASE / ARI_POP_COV",
+ "health_terms": "No dataset licence stated; WHO data policy: non-commercial public-health use with acknowledgement of the country",
+ "weather_source": "Open-Meteo archive, CC BY 4.0, population-weighted mean of 6 cities",
+ "cities_weights_millions": {
+  "Kyiv": 2.95,
+  "Kharkiv": 1.42,
+  "Odesa": 1.01,
+  "Dnipro": 0.98,
+  "Zaporizhzhia": 0.72,
+  "Lviv": 0.72
+ },
+ "series": {
+  "from": "2015-01-05",
+  "weeks_in_calendar": 622,
+  "weeks_with_value": 432
+ },
+ "usable_examples": 388,
+ "first_train_examples": 272,
+ "test": {
+  "weeks": 116,
+  "first": "2023-10-30",
+  "last": "2026-12-06"
+ },
+ "models": {
+  "ridge": "RidgeCV on standardized features",
+  "mlp": "16-8, lbfgs, alpha=1.0, mean of 5 seeds",
+  "seeds": [
+   11,
+   23,
+   37,
+   51,
+   71
+  ],
+  "target_transform": "log rate(t) - log rate(t-2)",
+  "features_no_weather": [
+   "log_last",
+   "change_3",
+   "change_4",
+   "sin",
+   "cos",
+   "holiday"
+  ],
+  "features_weather": [
+   "log_last",
+   "change_3",
+   "change_4",
+   "sin",
+   "cos",
+   "holiday",
+   "temperature_2m_mean_lag1",
+   "relative_humidity_2m_mean_lag1",
+   "precipitation_sum_lag1",
+   "temperature_2m_mean_lag2",
+   "relative_humidity_2m_mean_lag2",
+   "precipitation_sum_lag2"
+  ]
+ },
+ "metrics_all_test_weeks": {
+  "last_published": {
+   "mae_per_100k": 53.75,
+   "rmse_per_100k": 76.23,
+   "mape_percent": 15.4,
+   "poisson_deviance": 5213.5
+  },
+  "ridge_no_weather": {
+   "mae_per_100k": 38.71,
+   "rmse_per_100k": 56.35,
+   "mape_percent": 10.6,
+   "poisson_deviance": 2690.0
+  },
+  "ridge_weather": {
+   "mae_per_100k": 37.97,
+   "rmse_per_100k": 54.89,
+   "mape_percent": 10.3,
+   "poisson_deviance": 2614.8
+  },
+  "mlp_no_weather": {
+   "mae_per_100k": 34.5,
+   "rmse_per_100k": 50.22,
+   "mape_percent": 9.9,
+   "poisson_deviance": 2259.8
+  },
+  "mlp_weather": {
+   "mae_per_100k": 39.19,
+   "rmse_per_100k": 51.97,
+   "mape_percent": 11.7,
+   "poisson_deviance": 2583.5
+  }
+ },
+ "metrics_weeks_with_last_year": {
+  "weeks": 97,
+  "last_published": {
+   "mae_per_100k": 56.46,
+   "rmse_per_100k": 79.59,
+   "mape_percent": 14.0,
+   "poisson_deviance": 4895.9
+  },
+  "ridge_no_weather": {
+   "mae_per_100k": 43.24,
+   "rmse_per_100k": 60.25,
+   "mape_percent": 11.0,
+   "poisson_deviance": 2887.0
+  },
+  "ridge_weather": {
+   "mae_per_100k": 42.62,
+   "rmse_per_100k": 58.59,
+   "mape_percent": 10.8,
+   "poisson_deviance": 2782.7
+  },
+  "mlp_no_weather": {
+   "mae_per_100k": 36.95,
+   "rmse_per_100k": 52.44,
+   "mape_percent": 9.4,
+   "poisson_deviance": 2146.3
+  },
+  "mlp_weather": {
+   "mae_per_100k": 41.81,
+   "rmse_per_100k": 54.05,
+   "mape_percent": 11.0,
+   "poisson_deviance": 2449.0
+  },
+  "same_week_last_year": {
+   "mae_per_100k": 92.48,
+   "rmse_per_100k": 126.76,
+   "mape_percent": 21.9,
+   "poisson_deviance": 13329.4
+  }
+ },
+ "mae_per_season": {
+  "2023/24": {
+   "weeks": 29,
+   "last_published": 56.95,
+   "ridge_no_weather": 45.78,
+   "ridge_weather": 45.8,
+   "mlp_no_weather": 39.65,
+   "mlp_weather": 44.26
+  },
+  "2024/25": {
+   "weeks": 29,
+   "last_published": 78.0,
+   "ridge_no_weather": 52.03,
+   "ridge_weather": 54.45,
+   "mlp_no_weather": 43.22,
+   "mlp_weather": 46.46
+  },
+  "2025/26": {
+   "weeks": 45,
+   "last_published": 36.84,
+   "ridge_no_weather": 23.44,
+   "ridge_weather": 21.48,
+   "mlp_no_weather": 26.04,
+   "mlp_weather": 31.33
+  },
+  "2026/27": {
+   "weeks": 13,
+   "last_published": 51.05,
+   "ridge_no_weather": 46.09,
+   "ridge_weather": 40.78,
+   "mlp_no_weather": 32.84,
+   "mlp_weather": 38.86
+  }
+ },
+ "mlp_mae_per_seed": {
+  "mlp_no_weather": [
+   35.33,
+   35.22,
+   35.24,
+   34.33,
+   34.27
+  ],
+  "mlp_weather": [
+   39.48,
+   38.46,
+   39.72,
+   42.06,
+   40.49
+  ]
+ },
+ "block_bootstrap_4w": {
+  "weather_effect_ridge": {
+   "mae_difference": -0.74,
+   "ci95": [
+    -2.34,
+    1.49
+   ]
+  },
+  "weather_effect_mlp": {
+   "mae_difference": 4.69,
+   "ci95": [
+    0.03,
+    9.12
+   ]
+  },
+  "mlp_weather_vs_last_published": {
+   "mae_difference": -14.56,
+   "ci95": [
+    -29.5,
+    -2.57
+   ]
+  },
+  "mlp_no_weather_vs_last_published": {
+   "mae_difference": -19.25,
+   "ci95": [
+    -32.64,
+    -8.65
+   ]
+  },
+  "mlp_no_weather_vs_ridge_no_weather": {
+   "mae_difference": -4.21,
+   "ci95": [
+    -8.98,
+    1.2
+   ]
+  },
+  "mlp_weather_vs_ridge_weather": {
+   "mae_difference": 1.22,
+   "ci95": [
+    -5.63,
+    7.56
+   ]
+  }
+ },
+ "software": {
+  "python": "3.12.0",
+  "sklearn": "1.10.0",
+  "pandas": "3.1.2",
+  "numpy": "2.5.5"
+ },
+ "manifest": [
+  {
+   "url": "https://xmart-api-public.who.int/FLUMART/VIW_FID_EPI?%24filter=COUNTRY_CODE+eq+%27UKR%27&%24format=csv",
+   "file": "data/raw/pilot/who_fluid_ukr.csv",
+   "retrieved_utc": "2026-12-14T23:55:27+00:00",
+   "checksum": "sha256:15c994451fb6470bbbe5db66ee13b418ae754ca0f2cc3a290392a0b8125514f4"
+  },
+  {
+   "url": "https://archive-api.open-meteo.com/v1/archive?latitude=50.45&longitude=30.52&start_date=2014-12-01&end_date=2026-12-06&daily=temperature_2m_mean%2Crelative_humidity_2m_mean%2Cprecipitation_sum&timezone=Europe%2FKyiv",
+   "file": "data/raw/pilot/weather_Kyiv.json",
+   "retrieved_utc": "2026-12-14T23:56:21+00:00",
+   "checksum": "sha256:bf447a3b81dfc7f08ef57f57133262875768d7e2e5bd7a9006825e0a486e27de"
+  },
+  {
+   "url": "https://archive-api.open-meteo.com/v1/archive?latitude=49.99&longitude=36.23&start_date=2014-12-01&end_date=2026-12-06&daily=temperature_2m_mean%2Crelative_humidity_2m_mean%2Cprecipitation_sum&timezone=Europe%2FKyiv",
+   "file": "data/raw/pilot/weather_Kharkiv.json",
+   "retrieved_utc": "2026-12-14T23:56:22+00:00",
+   "checksum": "sha256:1f822fe8e7e3d248a17deb37905dd6e71f18186797c6c4732db66e1473f1a0bd"
+  },
+  {
+   "url": "https://archive-api.open-meteo.com/v1/archive?latitude=46.48&longitude=30.72&start_date=2014-12-01&end_date=2026-12-06&daily=temperature_2m_mean%2Crelative_humidity_2m_mean%2Cprecipitation_sum&timezone=Europe%2FKyiv",
+   "file": "data/raw/pilot/weather_Odesa.json",
+   "retrieved_utc": "2026-12-14T23:56:22+00:00",
+   "checksum": "sha256:884ec5880bcda7717e9767edc41a5b2f0855c1efd7f5985dde52e56e5f3a2145"
+  },
+  {
+   "url": "https://archive-api.open-meteo.com/v1/archive?latitude=48.46&longitude=35.05&start_date=2014-12-01&end_date=2026-12-06&daily=temperature_2m_mean%2Crelative_humidity_2m_mean%2Cprecipitation_sum&timezone=Europe%2FKyiv",
+   "file": "data/raw/pilot/weather_Dnipro.json",
+   "retrieved_utc": "2026-12-14T23:56:23+00:00",
+   "checksum": "sha256:08dce05d78c126c22d12006c7f5f2a9eed02ed7345682da9ee850747fd0ae6ad"
+  },
+  {
+   "url": "https://archive-api.open-meteo.com/v1/archive?latitude=47.84&longitude=35.14&start_date=2014-12-01&end_date=2026-12-06&daily=temperature_2m_mean%2Crelative_humidity_2m_mean%2Cprecipitation_sum&timezone=Europe%2FKyiv",
+   "file": "data/raw/pilot/weather_Zaporizhzhia.json",
+   "retrieved_utc": "2026-12-14T23:56:24+00:00",
+   "checksum": "sha256:ddf356ae7df4eba0609e16bcb745f651be6f9449a52dfd7393c16c4e0282a15d"
+  },
+  {
+   "url": "https://archive-api.open-meteo.com/v1/archive?latitude=49.84&longitude=24.03&start_date=2014-12-01&end_date=2026-12-06&daily=temperature_2m_mean%2Crelative_humidity_2m_mean%2Cprecipitation_sum&timezone=Europe%2FKyiv",
+   "file": "data/raw/pilot/weather_Lviv.json",
+   "retrieved_utc": "2026-12-14T23:56:25+00:00",
+   "checksum": "sha256:e9d1ffb3657be17b8c307b85597fee26c7a4accac502844e6652af736e8532b6"
+  }
+ ],
+ "predictions_per_100k": [
+  {
+   "week_start": "2023-10-30",
+   "actual": 381.22,
+   "last_published": 407.94,
+   "ridge_no_weather": 449.97,
+   "ridge_weather": 428.6,
+   "mlp_no_weather": 404.74,
+   "mlp_weather": 346.52
+  },
+  {
+   "week_start": "2023-11-06",
+   "actual": 396.37,
+   "last_published": 400.13,
+   "ridge_no_weather": 423.4,
+   "ridge_weather": 404.49,
+   "mlp_no_weather": 412.56,
+   "mlp_weather": 360.1
+  },
+  {
+   "week_start": "2023-11-13",
+   "actual": 406.88,
+   "last_published": 381.22,
+   "ridge_no_weather": 401.52,
+   "ridge_weather": 383.89,
+   "mlp_no_weather": 402.46,
+   "mlp_weather": 357.22
+  },
+  {
+   "week_start": "2023-11-20",
+   "actual": 442.58,
+   "last_published": 396.37,
+   "ridge_no_weather": 433.02,
+   "ridge_weather": 432.33,
+   "mlp_no_weather": 424.73,
+   "mlp_weather": 397.52
+  },
+  {
+   "week_start": "2023-11-27",
+   "actual": 438.92,
+   "last_published": 406.88,
+   "ridge_no_weather": 448.33,
+   "ridge_weather": 453.55,
+   "mlp_no_weather": 434.41,
+   "mlp_weather": 462.04
+  },
+  {
+   "week_start": "2023-12-04",
+   "actual": 432.21,
+   "last_published": 442.58,
+   "ridge_no_weather": 491.34,
+   "ridge_weather": 490.23,
+   "mlp_no_weather": 489.47,
+   "mlp_weather": 524.41
+  },
+  {
+   "week_start": "2023-12-11",
+   "actual": 433.96,
+   "last_published": 438.92,
+   "ridge_no_weather": 470.19,
+   "ridge_weather": 487.82,
+   "mlp_no_weather": 458.26,
+   "mlp_weather": 487.89
+  },
+  {
+   "week_start": "2023-12-18",
+   "actual": 422.58,
+   "last_published": 432.21,
+   "ridge_no_weather": 453.44,
+   "ridge_weather": 453.03,
+   "mlp_no_weather": 456.4,
+   "mlp_weather": 479.17
+  },
+  {
+   "week_start": "2023-12-25",
+   "actual": 362.24,
+   "last_published": 433.96,
+   "ridge_no_weather": 373.04,
+   "ridge_weather": 372.53,
+   "mlp_no_weather": 344.92,
+   "mlp_weather": 334.86
+  },
+  {
+   "week_start": "2024-01-01",
+   "actual": 336.71,
+   "last_published": 422.58,
+   "ridge_no_weather": 358.98,
+   "ridge_weather": 347.28,
+   "mlp_no_weather": 327.88,
+   "mlp_weather": 335.46
+  },
+  {
+   "week_start": "2024-01-08",
+   "actual": 359.08,
+   "last_published": 362.24,
+   "ridge_no_weather": 362.63,
+   "ridge_weather": 353.34,
+   "mlp_no_weather": 398.76,
+   "mlp_weather": 407.46
+  },
+  {
+   "week_start": "2024-01-15",
+   "actual": 394.61,
+   "last_published": 336.71,
+   "ridge_no_weather": 347.21,
+   "ridge_weather": 359.06,
+   "mlp_no_weather": 410.76,
+   "mlp_weather": 454.69
+  },
+  {
+   "week_start": "2024-01-22",
+   "actual": 515.2,
+   "last_published": 359.08,
+   "ridge_no_weather": 393.93,
+   "ridge_weather": 387.83,
+   "mlp_no_weather": 446.14,
+   "mlp_weather": 491.6
+  },
+  {
+   "week_start": "2024-01-29",
+   "actual": 628.95,
+   "last_published": 394.61,
+   "ridge_no_weather": 435.17,
+   "ridge_weather": 434.48,
+   "mlp_no_weather": 494.17,
+   "mlp_weather": 487.28
+  },
+  {
+   "week_start": "2024-02-05",
+   "actual": 645.24,
+   "last_published": 515.2,
+   "ridge_no_weather": 573.93,
+   "ridge_weather": 561.3,
+   "mlp_no_weather": 676.71,
+   "mlp_weather": 650.07
+  },
+  {
+   "week_start": "2024-02-12",
+   "actual": 533.34,
+   "last_published": 628.95,
+   "ridge_no_weather": 651.04,
+   "ridge_weather": 615.92,
+   "mlp_no_weather": 701.04,
+   "mlp_weather": 631.58
+  },
+  {
+   "week_start": "2024-02-19",
+   "actual": 455.01,
+   "last_published": 645.24,
+   "ridge_no_weather": 583.87,
+   "ridge_weather": 574.9,
+   "mlp_no_weather": 564.69,
+   "mlp_weather": 564.89
+  },
+  {
+   "week_start": "2024-02-26",
+   "actual": 431.77,
+   "last_published": 533.34,
+   "ridge_no_weather": 428.59,
+   "ridge_weather": 422.06,
+   "mlp_no_weather": 407.32,
+   "mlp_weather": 405.56
+  },
+  {
+   "week_start": "2024-03-04",
+   "actual": 408.35,
+   "last_published": 455.01,
+   "ridge_no_weather": 366.68,
+   "ridge_weather": 361.36,
+   "mlp_no_weather": 380.46,
+   "mlp_weather": 365.74
+  },
+  {
+   "week_start": "2024-03-11",
+   "actual": 417.99,
+   "last_published": 431.77,
+   "ridge_no_weather": 370.76,
+   "ridge_weather": 370.86,
+   "mlp_no_weather": 376.16,
+   "mlp_weather": 380.71
+  },
+  {
+   "week_start": "2024-03-18",
+   "actual": 426.65,
+   "last_published": 408.35,
+   "ridge_no_weather": 357.21,
+   "ridge_weather": 357.07,
+   "mlp_no_weather": 361.52,
+   "mlp_weather": 407.89
+  },
+  {
+   "week_start": "2024-03-25",
+   "actual": 367.74,
+   "last_published": 417.99,
+   "ridge_no_weather": 372.81,
+   "ridge_weather": 370.27,
+   "mlp_no_weather": 365.43,
+   "mlp_weather": 377.36
+  },
+  {
+   "week_start": "2024-04-01",
+   "actual": 337.86,
+   "last_published": 426.65,
+   "ridge_no_weather": 377.2,
+   "ridge_weather": 370.61,
+   "mlp_no_weather": 369.03,
+   "mlp_weather": 336.07
+  },
+  {
+   "week_start": "2024-04-08",
+   "actual": 315.39,
+   "last_published": 367.74,
+   "ridge_no_weather": 304.03,
+   "ridge_weather": 294.05,
+   "mlp_no_weather": 324.19,
+   "mlp_weather": 315.98
+  },
+  {
+   "week_start": "2024-04-15",
+   "actual": 327.72,
+   "last_published": 337.86,
+   "ridge_no_weather": 282.75,
+   "ridge_weather": 266.1,
+   "mlp_no_weather": 284.62,
+   "mlp_weather": 279.09
+  },
+  {
+   "week_start": "2024-04-22",
+   "actual": 329.14,
+   "last_published": 315.39,
+   "ridge_no_weather": 271.36,
+   "ridge_weather": 256.23,
+   "mlp_no_weather": 269.06,
+   "mlp_weather": 254.21
+  },
+  {
+   "week_start": "2024-04-29",
+   "actual": 305.46,
+   "last_published": 327.72,
+   "ridge_no_weather": 293.38,
+   "ridge_weather": 293.92,
+   "mlp_no_weather": 268.77,
+   "mlp_weather": 249.29
+  },
+  {
+   "week_start": "2024-05-06",
+   "actual": 298.71,
+   "last_published": 329.14,
+   "ridge_no_weather": 291.97,
+   "ridge_weather": 288.23,
+   "mlp_no_weather": 282.91,
+   "mlp_weather": 265.31
+  },
+  {
+   "week_start": "2024-05-13",
+   "actual": 286.54,
+   "last_published": 305.46,
+   "ridge_no_weather": 261.11,
+   "ridge_weather": 260.89,
+   "mlp_no_weather": 270.36,
+   "mlp_weather": 260.02
+  },
+  {
+   "week_start": "2024-10-28",
+   "actual": 308.29,
+   "last_published": 329.76,
+   "ridge_no_weather": 368.35,
+   "ridge_weather": 369.91,
+   "mlp_no_weather": 349.4,
+   "mlp_weather": 355.0
+  },
+  {
+   "week_start": "2024-11-04",
+   "actual": 319.94,
+   "last_published": 344.87,
+   "ridge_no_weather": 391.38,
+   "ridge_weather": 384.16,
+   "mlp_no_weather": 368.46,
+   "mlp_weather": 373.79
+  },
+  {
+   "week_start": "2024-11-11",
+   "actual": 328.29,
+   "last_published": 308.29,
+   "ridge_no_weather": 336.56,
+   "ridge_weather": 335.05,
+   "mlp_no_weather": 338.07,
+   "mlp_weather": 335.27
+  },
+  {
+   "week_start": "2024-11-18",
+   "actual": 334.12,
+   "last_published": 319.94,
+   "ridge_no_weather": 366.41,
+   "ridge_weather": 365.32,
+   "mlp_no_weather": 363.67,
+   "mlp_weather": 361.55
+  },
+  {
+   "week_start": "2024-11-25",
+   "actual": 337.0,
+   "last_published": 328.29,
+   "ridge_no_weather": 383.58,
+   "ridge_weather": 371.82,
+   "mlp_no_weather": 362.64,
+   "mlp_weather": 372.91
+  },
+  {
+   "week_start": "2024-12-02",
+   "actual": 332.62,
+   "last_published": 334.12,
+   "ridge_no_weather": 386.93,
+   "ridge_weather": 395.5,
+   "mlp_no_weather": 377.59,
+   "mlp_weather": 357.82
+  },
+  {
+   "week_start": "2024-12-09",
+   "actual": 344.91,
+   "last_published": 337.0,
+   "ridge_no_weather": 386.96,
+   "ridge_weather": 390.8,
+   "mlp_no_weather": 381.26,
+   "mlp_weather": 398.04
+  },
+  {
+   "week_start": "2024-12-16",
+   "actual": 339.44,
+   "last_published": 332.62,
+   "ridge_no_weather": 377.58,
+   "ridge_weather": 375.99,
+   "mlp_no_weather": 378.94,
+   "mlp_weather": 404.97
+  },
+  {
+   "week_start": "2024-12-23",
+   "actual": 282.32,
+   "last_published": 344.91,
+   "ridge_no_weather": 322.75,
+   "ridge_weather": 317.69,
+   "mlp_no_weather": 319.12,
+   "mlp_weather": 302.57
+  },
+  {
+   "week_start": "2024-12-30",
+   "actual": 226.75,
+   "last_published": 339.44,
+   "ridge_no_weather": 311.06,
+   "ridge_weather": 315.03,
+   "mlp_no_weather": 298.6,
+   "mlp_weather": 299.37
+  },
+  {
+   "week_start": "2025-01-06",
+   "actual": 277.67,
+   "last_published": 282.32,
+   "ridge_no_weather": 299.28,
+   "ridge_weather": 293.59,
+   "mlp_no_weather": 341.7,
+   "mlp_weather": 323.29
+  },
+  {
+   "week_start": "2025-01-13",
+   "actual": 295.99,
+   "last_published": 226.75,
+   "ridge_no_weather": 240.88,
+   "ridge_weather": 231.31,
+   "mlp_no_weather": 299.32,
+   "mlp_weather": 301.97
+  },
+  {
+   "week_start": "2025-01-20",
+   "actual": 336.16,
+   "last_published": 277.67,
+   "ridge_no_weather": 345.8,
+   "ridge_weather": 339.02,
+   "mlp_no_weather": 375.13,
+   "mlp_weather": 364.79
+  },
+  {
+   "week_start": "2025-01-27",
+   "actual": 419.01,
+   "last_published": 295.99,
+   "ridge_no_weather": 358.63,
+   "ridge_weather": 353.14,
+   "mlp_no_weather": 381.61,
+   "mlp_weather": 369.61
+  },
+  {
+   "week_start": "2025-02-03",
+   "actual": 474.81,
+   "last_published": 336.16,
+   "ridge_no_weather": 390.62,
+   "ridge_weather": 377.89,
+   "mlp_no_weather": 441.05,
+   "mlp_weather": 396.37
+  },
+  {
+   "week_start": "2025-02-10",
+   "actual": 573.58,
+   "last_published": 419.01,
+   "ridge_no_weather": 480.13,
+   "ridge_weather": 484.7,
+   "mlp_no_weather": 569.26,
+   "mlp_weather": 562.34
+  },
+  {
+   "week_start": "2025-02-17",
+   "actual": 754.94,
+   "last_published": 474.81,
+   "ridge_no_weather": 499.26,
+   "ridge_weather": 508.93,
+   "mlp_no_weather": 548.97,
+   "mlp_weather": 611.8
+  },
+  {
+   "week_start": "2025-02-24",
+   "actual": 758.35,
+   "last_published": 573.58,
+   "ridge_no_weather": 571.5,
+   "ridge_weather": 596.05,
+   "mlp_no_weather": 612.81,
+   "mlp_weather": 710.96
+  },
+  {
+   "week_start": "2025-03-03",
+   "actual": 726.27,
+   "last_published": 754.94,
+   "ridge_no_weather": 727.26,
+   "ridge_weather": 741.79,
+   "mlp_no_weather": 746.68,
+   "mlp_weather": 885.06
+  },
+  {
+   "week_start": "2025-03-10",
+   "actual": 667.09,
+   "last_published": 758.35,
+   "ridge_no_weather": 627.58,
+   "ridge_weather": 593.7,
+   "mlp_no_weather": 565.13,
+   "mlp_weather": 599.59
+  },
+  {
+   "week_start": "2025-03-17",
+   "actual": 559.84,
+   "last_published": 726.27,
+   "ridge_no_weather": 550.11,
+   "ridge_weather": 517.18,
+   "mlp_no_weather": 478.67,
+   "mlp_weather": 499.11
+  },
+  {
+   "week_start": "2025-03-24",
+   "actual": 435.58,
+   "last_published": 667.09,
+   "ridge_no_weather": 492.85,
+   "ridge_weather": 489.59,
+   "mlp_no_weather": 447.56,
+   "mlp_weather": 450.83
+  },
+  {
+   "week_start": "2025-03-31",
+   "actual": 368.88,
+   "last_published": 559.84,
+   "ridge_no_weather": 403.58,
+   "ridge_weather": 397.15,
+   "mlp_no_weather": 397.44,
+   "mlp_weather": 381.66
+  },
+  {
+   "week_start": "2025-04-07",
+   "actual": 335.94,
+   "last_published": 435.58,
+   "ridge_no_weather": 312.43,
+   "ridge_weather": 305.96,
+   "mlp_no_weather": 327.34,
+   "mlp_weather": 400.08
+  },
+  {
+   "week_start": "2025-04-14",
+   "actual": 315.68,
+   "last_published": 368.88,
+   "ridge_no_weather": 282.75,
+   "ridge_weather": 294.75,
+   "mlp_no_weather": 284.76,
+   "mlp_weather": 328.53
+  },
+  {
+   "week_start": "2025-04-21",
+   "actual": 282.05,
+   "last_published": 335.94,
+   "ridge_no_weather": 277.46,
+   "ridge_weather": 268.06,
+   "mlp_no_weather": 283.77,
+   "mlp_weather": 242.51
+  },
+  {
+   "week_start": "2025-04-28",
+   "actual": 277.49,
+   "last_published": 315.68,
+   "ridge_no_weather": 271.39,
+   "ridge_weather": 255.65,
+   "mlp_no_weather": 272.33,
+   "mlp_weather": 258.92
+  },
+  {
+   "week_start": "2025-05-05",
+   "actual": 273.97,
+   "last_published": 282.05,
+   "ridge_no_weather": 242.47,
+   "ridge_weather": 230.86,
+   "mlp_no_weather": 254.01,
+   "mlp_weather": 222.75
+  },
+  {
+   "week_start": "2025-05-12",
+   "actual": 271.58,
+   "last_published": 277.49,
+   "ridge_no_weather": 248.25,
+   "ridge_weather": 247.16,
+   "mlp_no_weather": 246.07,
+   "mlp_weather": 243.09
+  },
+  {
+   "week_start": "2025-10-27",
+   "actual": 306.78,
+   "last_published": 356.92,
+   "ridge_no_weather": 376.0,
+   "ridge_weather": 373.73,
+   "mlp_no_weather": 373.24,
+   "mlp_weather": 372.52
+  },
+  {
+   "week_start": "2025-11-03",
+   "actual": 300.69,
+   "last_published": 347.36,
+   "ridge_no_weather": 371.12,
+   "ridge_weather": 362.98,
+   "mlp_no_weather": 368.85,
+   "mlp_weather": 361.87
+  },
+  {
+   "week_start": "2025-11-10",
+   "actual": 308.73,
+   "last_published": 306.78,
+   "ridge_no_weather": 324.41,
+   "ridge_weather": 321.47,
+   "mlp_no_weather": 330.53,
+   "mlp_weather": 319.82
+  },
+  {
+   "week_start": "2025-11-17",
+   "actual": 326.93,
+   "last_published": 300.69,
+   "ridge_no_weather": 335.07,
+   "ridge_weather": 329.9,
+   "mlp_no_weather": 335.05,
+   "mlp_weather": 320.57
+  },
+  {
+   "week_start": "2025-11-24",
+   "actual": 345.2,
+   "last_published": 308.73,
+   "ridge_no_weather": 360.69,
+   "ridge_weather": 349.47,
+   "mlp_no_weather": 342.7,
+   "mlp_weather": 316.19
+  },
+  {
+   "week_start": "2025-12-01",
+   "actual": 353.2,
+   "last_published": 326.93,
+   "ridge_no_weather": 387.79,
+   "ridge_weather": 377.76,
+   "mlp_no_weather": 365.43,
+   "mlp_weather": 339.43
+  },
+  {
+   "week_start": "2025-12-08",
+   "actual": 374.76,
+   "last_published": 345.2,
+   "ridge_no_weather": 405.82,
+   "ridge_weather": 401.65,
+   "mlp_no_weather": 391.54,
+   "mlp_weather": 368.77
+  },
+  {
+   "week_start": "2025-12-15",
+   "actual": 389.72,
+   "last_published": 353.2,
+   "ridge_no_weather": 404.79,
+   "ridge_weather": 398.68,
+   "mlp_no_weather": 399.06,
+   "mlp_weather": 385.74
+  },
+  {
+   "week_start": "2025-12-22",
+   "actual": 399.77,
+   "last_published": 374.76,
+   "ridge_no_weather": 344.92,
+   "ridge_weather": 350.34,
+   "mlp_no_weather": 325.43,
+   "mlp_weather": 327.32
+  },
+  {
+   "week_start": "2025-12-29",
+   "actual": 296.98,
+   "last_published": 389.72,
+   "ridge_no_weather": 351.69,
+   "ridge_weather": 360.15,
+   "mlp_no_weather": 331.77,
+   "mlp_weather": 350.11
+  },
+  {
+   "week_start": "2026-01-05",
+   "actual": 342.1,
+   "last_published": 399.77,
+   "ridge_no_weather": 436.07,
+   "ridge_weather": 435.85,
+   "mlp_no_weather": 459.63,
+   "mlp_weather": 494.02
+  },
+  {
+   "week_start": "2026-01-12",
+   "actual": 344.46,
+   "last_published": 296.98,
+   "ridge_no_weather": 290.86,
+   "ridge_weather": 289.6,
+   "mlp_no_weather": 338.21,
+   "mlp_weather": 400.88
+  },
+  {
+   "week_start": "2026-01-19",
+   "actual": 358.0,
+   "last_published": 342.1,
+   "ridge_no_weather": 382.96,
+   "ridge_weather": 408.01,
+   "mlp_no_weather": 461.42,
+   "mlp_weather": 493.4
+  },
+  {
+   "week_start": "2026-01-26",
+   "actual": 397.38,
+   "last_published": 344.46,
+   "ridge_no_weather": 386.37,
+   "ridge_weather": 412.43,
+   "mlp_no_weather": 420.23,
+   "mlp_weather": 438.44
+  },
+  {
+   "week_start": "2026-02-02",
+   "actual": 451.24,
+   "last_published": 358.0,
+   "ridge_no_weather": 387.86,
+   "ridge_weather": 399.41,
+   "mlp_no_weather": 432.53,
+   "mlp_weather": 445.89
+  },
+  {
+   "week_start": "2026-02-09",
+   "actual": 473.13,
+   "last_published": 397.38,
+   "ridge_no_weather": 430.21,
+   "ridge_weather": 453.59,
+   "mlp_no_weather": 486.54,
+   "mlp_weather": 500.98
+  },
+  {
+   "week_start": "2026-02-16",
+   "actual": 492.5,
+   "last_published": 451.24,
+   "ridge_no_weather": 476.36,
+   "ridge_weather": 486.13,
+   "mlp_no_weather": 534.66,
+   "mlp_weather": 531.53
+  },
+  {
+   "week_start": "2026-02-23",
+   "actual": 472.85,
+   "last_published": 473.13,
+   "ridge_no_weather": 465.62,
+   "ridge_weather": 482.6,
+   "mlp_no_weather": 500.1,
+   "mlp_weather": 503.12
+  },
+  {
+   "week_start": "2026-03-02",
+   "actual": 441.18,
+   "last_published": 492.5,
+   "ridge_no_weather": 461.13,
+   "ridge_weather": 470.52,
+   "mlp_no_weather": 476.53,
+   "mlp_weather": 472.44
+  },
+  {
+   "week_start": "2026-03-09",
+   "actual": 419.03,
+   "last_published": 472.85,
+   "ridge_no_weather": 420.14,
+   "ridge_weather": 425.68,
+   "mlp_no_weather": 422.84,
+   "mlp_weather": 408.67
+  },
+  {
+   "week_start": "2026-03-16",
+   "actual": 408.69,
+   "last_published": 441.18,
+   "ridge_no_weather": 380.35,
+   "ridge_weather": 369.61,
+   "mlp_no_weather": 382.58,
+   "mlp_weather": 379.03
+  },
+  {
+   "week_start": "2026-03-23",
+   "actual": 354.36,
+   "last_published": 419.03,
+   "ridge_no_weather": 362.16,
+   "ridge_weather": 360.82,
+   "mlp_no_weather": 362.38,
+   "mlp_weather": 349.62
+  },
+  {
+   "week_start": "2026-03-30",
+   "actual": 325.45,
+   "last_published": 408.69,
+   "ridge_no_weather": 356.81,
+   "ridge_weather": 350.31,
+   "mlp_no_weather": 350.21,
+   "mlp_weather": 346.19
+  },
+  {
+   "week_start": "2026-04-06",
+   "actual": 307.61,
+   "last_published": 354.36,
+   "ridge_no_weather": 298.81,
+   "ridge_weather": 292.74,
+   "mlp_no_weather": 310.69,
+   "mlp_weather": 321.75
+  },
+  {
+   "week_start": "2026-04-13",
+   "actual": 307.4,
+   "last_published": 325.45,
+   "ridge_no_weather": 279.16,
+   "ridge_weather": 288.58,
+   "mlp_no_weather": 281.31,
+   "mlp_weather": 308.64
+  },
+  {
+   "week_start": "2026-04-20",
+   "actual": 331.01,
+   "last_published": 307.61,
+   "ridge_no_weather": 272.3,
+   "ridge_weather": 275.12,
+   "mlp_no_weather": 265.31,
+   "mlp_weather": 256.21
+  },
+  {
+   "week_start": "2026-04-27",
+   "actual": 330.65,
+   "last_published": 307.4,
+   "ridge_no_weather": 279.12,
+   "ridge_weather": 284.18,
+   "mlp_no_weather": 263.84,
+   "mlp_weather": 265.5
+  },
+  {
+   "week_start": "2026-05-04",
+   "actual": 299.96,
+   "last_published": 331.01,
+   "ridge_no_weather": 307.15,
+   "ridge_weather": 312.31,
+   "mlp_no_weather": 278.72,
+   "mlp_weather": 258.42
+  },
+  {
+   "week_start": "2026-05-11",
+   "actual": 280.21,
+   "last_published": 330.65,
+   "ridge_no_weather": 296.13,
+   "ridge_weather": 282.62,
+   "mlp_no_weather": 290.88,
+   "mlp_weather": 251.42
+  },
+  {
+   "week_start": "2026-05-18",
+   "actual": 245.78,
+   "last_published": 299.96,
+   "ridge_no_weather": 255.33,
+   "ridge_weather": 254.96,
+   "mlp_no_weather": 278.82,
+   "mlp_weather": 299.19
+  },
+  {
+   "week_start": "2026-05-25",
+   "actual": 212.1,
+   "last_published": 280.21,
+   "ridge_no_weather": 240.72,
+   "ridge_weather": 234.53,
+   "mlp_no_weather": 268.14,
+   "mlp_weather": 263.83
+  },
+  {
+   "week_start": "2026-06-01",
+   "actual": 183.28,
+   "last_published": 245.78,
+   "ridge_no_weather": 170.95,
+   "ridge_weather": 176.53,
+   "mlp_no_weather": 189.88,
+   "mlp_weather": 207.81
+  },
+  {
+   "week_start": "2026-06-08",
+   "actual": 159.67,
+   "last_published": 212.1,
+   "ridge_no_weather": 150.12,
+   "ridge_weather": 153.16,
+   "mlp_no_weather": 171.6,
+   "mlp_weather": 175.04
+  },
+  {
+   "week_start": "2026-06-15",
+   "actual": 140.99,
+   "last_published": 183.28,
+   "ridge_no_weather": 135.5,
+   "ridge_weather": 137.77,
+   "mlp_no_weather": 155.33,
+   "mlp_weather": 152.98
+  },
+  {
+   "week_start": "2026-06-22",
+   "actual": 123.82,
+   "last_published": 159.67,
+   "ridge_no_weather": 124.13,
+   "ridge_weather": 126.65,
+   "mlp_no_weather": 144.07,
+   "mlp_weather": 147.66
+  },
+  {
+   "week_start": "2026-06-29",
+   "actual": 108.84,
+   "last_published": 140.99,
+   "ridge_no_weather": 115.44,
+   "ridge_weather": 113.71,
+   "mlp_no_weather": 129.03,
+   "mlp_weather": 138.98
+  },
+  {
+   "week_start": "2026-07-06",
+   "actual": 104.34,
+   "last_published": 123.82,
+   "ridge_no_weather": 105.98,
+   "ridge_weather": 103.42,
+   "mlp_no_weather": 111.8,
+   "mlp_weather": 121.53
+  },
+  {
+   "week_start": "2026-07-13",
+   "actual": 98.63,
+   "last_published": 108.84,
+   "ridge_no_weather": 97.28,
+   "ridge_weather": 99.62,
+   "mlp_no_weather": 100.14,
+   "mlp_weather": 100.75
+  },
+  {
+   "week_start": "2026-07-20",
+   "actual": 99.86,
+   "last_published": 104.34,
+   "ridge_no_weather": 100.11,
+   "ridge_weather": 100.59,
+   "mlp_no_weather": 96.95,
+   "mlp_weather": 89.12
+  },
+  {
+   "week_start": "2026-07-27",
+   "actual": 91.61,
+   "last_published": 98.63,
+   "ridge_no_weather": 98.33,
+   "ridge_weather": 100.27,
+   "mlp_no_weather": 97.24,
+   "mlp_weather": 91.35
+  },
+  {
+   "week_start": "2026-08-03",
+   "actual": 88.43,
+   "last_published": 99.86,
+   "ridge_no_weather": 104.07,
+   "ridge_weather": 103.25,
+   "mlp_no_weather": 97.2,
+   "mlp_weather": 97.86
+  },
+  {
+   "week_start": "2026-08-10",
+   "actual": 88.43,
+   "last_published": 91.61,
+   "ridge_no_weather": 94.93,
+   "ridge_weather": 89.95,
+   "mlp_no_weather": 94.56,
+   "mlp_weather": 93.36
+  },
+  {
+   "week_start": "2026-08-17",
+   "actual": 91.09,
+   "last_published": 88.43,
+   "ridge_no_weather": 94.12,
+   "ridge_weather": 92.4,
+   "mlp_no_weather": 88.65,
+   "mlp_weather": 94.97
+  },
+  {
+   "week_start": "2026-08-24",
+   "actual": 94.56,
+   "last_published": 88.43,
+   "ridge_no_weather": 98.29,
+   "ridge_weather": 94.83,
+   "mlp_no_weather": 88.66,
+   "mlp_weather": 86.74
+  },
+  {
+   "week_start": "2026-08-31",
+   "actual": 102.14,
+   "last_published": 91.09,
+   "ridge_no_weather": 104.36,
+   "ridge_weather": 103.17,
+   "mlp_no_weather": 91.45,
+   "mlp_weather": 92.08
+  },
+  {
+   "week_start": "2026-09-07",
+   "actual": 179.1,
+   "last_published": 94.56,
+   "ridge_no_weather": 136.34,
+   "ridge_weather": 131.29,
+   "mlp_no_weather": 118.5,
+   "mlp_weather": 121.18
+  },
+  {
+   "week_start": "2026-09-14",
+   "actual": 258.9,
+   "last_published": 102.14,
+   "ridge_no_weather": 149.87,
+   "ridge_weather": 146.63,
+   "mlp_no_weather": 132.09,
+   "mlp_weather": 127.36
+  },
+  {
+   "week_start": "2026-09-21",
+   "actual": 272.9,
+   "last_published": 179.1,
+   "ridge_no_weather": 303.59,
+   "ridge_weather": 297.33,
+   "mlp_no_weather": 256.7,
+   "mlp_weather": 249.78
+  },
+  {
+   "week_start": "2026-09-28",
+   "actual": 341.06,
+   "last_published": 258.9,
+   "ridge_no_weather": 406.07,
+   "ridge_weather": 399.99,
+   "mlp_no_weather": 358.56,
+   "mlp_weather": 265.34
+  },
+  {
+   "week_start": "2026-10-05",
+   "actual": 297.58,
+   "last_published": 272.9,
+   "ridge_no_weather": 339.51,
+   "ridge_weather": 334.13,
+   "mlp_no_weather": 295.94,
+   "mlp_weather": 350.12
+  },
+  {
+   "week_start": "2026-10-12",
+   "actual": 309.31,
+   "last_published": 341.06,
+   "ridge_no_weather": 410.44,
+   "ridge_weather": 399.54,
+   "mlp_no_weather": 380.59,
+   "mlp_weather": 359.59
+  },
+  {
+   "week_start": "2026-10-19",
+   "actual": 317.51,
+   "last_published": 297.58,
+   "ridge_no_weather": 319.87,
+   "ridge_weather": 316.23,
+   "mlp_no_weather": 310.18,
+   "mlp_weather": 301.53
+  },
+  {
+   "week_start": "2026-10-26",
+   "actual": 287.93,
+   "last_published": 309.31,
+   "ridge_no_weather": 339.72,
+   "ridge_weather": 324.89,
+   "mlp_no_weather": 343.75,
+   "mlp_weather": 327.26
+  },
+  {
+   "week_start": "2026-11-02",
+   "actual": 283.54,
+   "last_published": 317.51,
+   "ridge_no_weather": 361.3,
+   "ridge_weather": 348.74,
+   "mlp_no_weather": 337.41,
+   "mlp_weather": 321.93
+  },
+  {
+   "week_start": "2026-11-09",
+   "actual": 304.08,
+   "last_published": 287.93,
+   "ridge_no_weather": 317.43,
+   "ridge_weather": 319.76,
+   "mlp_no_weather": 309.44,
+   "mlp_weather": 308.37
+  },
+  {
+   "week_start": "2026-11-16",
+   "actual": 317.35,
+   "last_published": 283.54,
+   "ridge_no_weather": 322.85,
+   "ridge_weather": 321.2,
+   "mlp_no_weather": 319.87,
+   "mlp_weather": 307.21
+  },
+  {
+   "week_start": "2026-11-23",
+   "actual": 334.17,
+   "last_published": 304.08,
+   "ridge_no_weather": 364.8,
+   "ridge_weather": 347.38,
+   "mlp_no_weather": 341.55,
+   "mlp_weather": 328.61
+  },
+  {
+   "week_start": "2026-11-30",
+   "actual": 351.99,
+   "last_published": 317.35,
+   "ridge_no_weather": 379.22,
+   "ridge_weather": 375.71,
+   "mlp_no_weather": 351.32,
+   "mlp_weather": 351.63
+  }
+ ]
+}

@@ -17,6 +17,8 @@ vi.mock('./LeafletMap', async () => {
     return <div>{places.map(p => <button key={p.id} onClick={() => onSelect(p)}>Тестовий маркер {p.name}</button>)}</div>
   } }
 })
+// The ARI block loads on its own and is covered in AriBlock.test.tsx.
+vi.mock('./AriBlock', () => ({ AriBlock: () => null }))
 afterEach(() => vi.unstubAllGlobals())
 const place = { id: 1, name: 'Синтетичне місто', lat: 49, lon: 24, population: 100 }
 const weather = { avg_temp: 20, solar: 180, humidity: 65, lat: 49, lon: 24, source: 'Open-Meteo', data_time: '2026-01-01T00:00:00Z', fetched_at: '2026-01-01T00:01:00Z', cached: false, quality_issues: ['conditions:model_not_station_observation'] }

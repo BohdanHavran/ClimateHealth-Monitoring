@@ -28,4 +28,21 @@ result, reason = MLClient(url, os.environ["ML_SERVICE_TOKEN"]).forecast(payload)
 assert reason is None and result["target_date"] == "2026-01-09", reason
 week, reason = MLClient(url, os.environ["ML_SERVICE_TOKEN"]).forecast_week(payload)
 assert reason is None and week["days"][0]["values"] == result["values"], reason
-print("Backend to ML: 401 without a token, next-day and week forecasts over verified TLS with it")
+ari_history = [
+    {"week_start": (date(2026, 1, 5) + timedelta(weeks=week)).isoformat(), "rate_per_100k": 300.0}
+    for week in range(3)
+]
+ari, reason = MLClient(url, os.environ["ML_SERVICE_TOKEN"]).forecast_ari(ari_history)
+assert reason is None and ari["week_start"] == "2026-02-02", reason
+ari_weather = [
+    {
+        "week_start": (date(2026, 1, 19) + timedelta(weeks=week)).isoformat(),
+        "temperature_c": 0.0,
+        "humidity_pct": 80.0,
+        "precipitation_mm_per_day": 1.0,
+    }
+    for week in range(2)
+]
+ari, reason = MLClient(url, os.environ["ML_SERVICE_TOKEN"]).forecast_ari(ari_history, ari_weather)
+assert reason is None and ari["week_start"] == "2026-02-02", reason
+print("Backend to ML: 401 without a token; day, week and both ARI forecasts over verified TLS with it")

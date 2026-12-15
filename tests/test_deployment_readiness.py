@@ -123,6 +123,8 @@ class DeploymentReadinessTests(unittest.TestCase):
         self.assertTrue(all((ROOT/p).is_file() for p in ml), 'Only existing files, no directories or globs')
         self.assertIn('models/weather_mlp_v3.npz', ml)
         self.assertIn('models/weather_mlp_week_v1.npz', ml)
+        self.assertIn('models/ari_mlp_v1.npz', ml)
+        self.assertIn('models/ari_mlp_weather_v1.npz', ml)
         copied = [
             source.rstrip('/')
             for line in (ROOT/'infrastructure/docker/ml.Dockerfile').read_text().splitlines()
@@ -131,7 +133,8 @@ class DeploymentReadinessTests(unittest.TestCase):
         for source in copied:
             self.assertTrue(any(p == source or p.startswith(source + '/') for p in ml), source)
         # Every module the service imports must be in the context.
-        for module in ['ml_contract.py', 'ml_service/app.py', 'ml_service/serve.py', 'ml_pipeline/weather_forecast.py']:
+        for module in ['ml_contract.py', 'ml_service/app.py', 'ml_service/serve.py', 'ml_pipeline/weather_forecast.py',
+                       'ml_pipeline/ari_forecast.py']:
             self.assertIn(module, ml)
 
     def test_images_are_scanned_before_publication_from_main_only(self):

@@ -8,5 +8,8 @@
 !ml_service/serve.py
 !ml_pipeline/__init__.py
 !ml_pipeline/weather_forecast.py
+!ml_pipeline/ari_forecast.py
 !models/weather_mlp_v3.npz
 !models/weather_mlp_week_v1.npz
+!models/ari_mlp_v1.npz
+!models/ari_mlp_weather_v1.npz

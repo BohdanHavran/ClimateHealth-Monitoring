@@ -164,6 +164,19 @@ paths:
         '422': {description: Точка поза територією навчання моделі}
         '429': {$ref: '#/components/responses/RateLimited'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/health/ari:
+    get:
+      summary: Тижневі випадки ГРВІ в Україні та прогноз нейромережі
+      description: >-
+        Популяційний показник, не персональний ризик. Дані WHO FluID (live або збережений знімок).
+        Два прогнози на тиждень через один після останнього опублікованого: forecast (основний,
+        без погоди) та forecast_with_weather (порівняльний, його похибка на тесті більша).
+        weeks[].temp_mean_c — тижнева температура з Open-Meteo. Якщо погода чи ML-сервіс
+        недоступні, відповідний прогноз null з причиною, а фактичні значення віддаються.
+      responses:
+        '200': {description: 'data.weeks[] з temp_mean_c, latest_week_start, forecast|null, forecast_unavailable_reason, forecast_with_weather|null, forecast_with_weather_unavailable_reason, backtest, weather, weather_in_model, data_mode, data_retrieved_at, medical_prediction'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/predictions:
     post:
       summary: Flask → локальний автентифікований ML-сервіс

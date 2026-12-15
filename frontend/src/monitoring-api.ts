@@ -7,8 +7,8 @@ const object = (v: unknown): v is JsonObject => typeof v === 'object' && v !== n
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 const inputs = (v: unknown): v is ClimateInputs & JsonObject => object(v) && ['avg_temp', 'solar', 'humidity'].every(k => finite(v[k]))
 
-async function request(path: string, init: RequestInit = {}): Promise<JsonObject> {
-  const timeout = AbortSignal.timeout(12000)
+async function request(path: string, init: RequestInit = {}, timeoutMs = 12000): Promise<JsonObject> {
+  const timeout = AbortSignal.timeout(timeoutMs)
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout
   let response: Response
   try { response = await fetch('/api/v1' + path, { ...init, signal, credentials: 'same-origin', headers: { Accept: 'application/json', ...init.headers } }) }
@@ -17,7 +17,7 @@ async function request(path: string, init: RequestInit = {}): Promise<JsonObject
     if (response.status === 429) throw new Error('Ліміт запитів вичерпано. Спробуйте через хвилину.')
     if (response.status === 422) throw new Error('Для цієї точки прогноз недоступний: модель навчена лише для території України.')
     if (response.status === 503) throw new Error('Джерело даних тимчасово недоступне. Повторіть запит пізніше.')
-    throw new Error('Запит не виконано. Перевірте введені параметри.')
+    throw new Error('Запит не виконано. Перевірте введені параметри.', { cause: response.status })
   }
   let body: unknown
   try { body = await response.json() } catch { throw new Error('Некоректний формат відповіді API.') }
@@ -74,6 +74,28 @@ export async function getWeekForecast(place: Pick<Place, 'lat' | 'lon'>, signal?
     throw new Error('Некоректний результат тижневого прогнозу.')
   }
   return data as WeekForecast
+}
+type AriWeek = { week_start: string; week_end: string; rate_per_100k: number; temp_mean_c?: number | null }
+type AriErrors = { model: number; model_with_weather: number; last_published_week: number }
+export type Ari = { weeks: AriWeek[]; forecast: AriWeek | null; forecast_with_weather?: AriWeek | null; errors: AriErrors | null; weather?: { data_mode?: string }; data_mode: 'live' | 'snapshot'; data_retrieved_at: string; attribution_url: string }
+const date = (v: unknown) => typeof v === 'string' && Number.isFinite(Date.parse(v))
+const ariWeek = (v: unknown) => object(v) && date(v.week_start) && date(v.week_end) && finite(v.rate_per_100k) && v.rate_per_100k >= 0
+export async function getAri(signal?: AbortSignal): Promise<Ari> {
+  // The first request waits for the slow WHO API, hence the longer timeout.
+  const { data, meta } = await request('/health/ari', { signal }, 20000)
+  // weather_in_model must stay false: the text under the chart says the forecast does not use weather.
+  if (!object(data) || data.medical_prediction !== false || data.weather_in_model !== false
+    || (data.data_mode !== 'live' && data.data_mode !== 'snapshot') || !date(data.data_retrieved_at)
+    || !Array.isArray(data.weeks) || data.weeks.length < 1 || data.weeks.length > 16
+    || !data.weeks.every(w => ariWeek(w) && object(w) && (w.temp_mean_c == null || finite(w.temp_mean_c)))
+    || !(data.forecast === null || ariWeek(data.forecast)) || !(data.forecast_with_weather == null || ariWeek(data.forecast_with_weather))
+    || !object(meta) || typeof meta.attribution_url !== 'string' || !meta.attribution_url.startsWith('https://')) {
+    throw new Error('Некоректні дані про ГРВІ.')
+  }
+  const mae = object(data.backtest) && object(data.backtest.mae_per_100k) ? data.backtest.mae_per_100k : {}
+  const errors = [mae.model, mae.model_with_weather, mae.last_published_week].every(finite) ? mae as AriErrors : null
+  // The weather forecast is never shown without the test errors that say how far to trust it.
+  return { ...data, forecast_with_weather: errors ? data.forecast_with_weather : undefined, errors, attribution_url: meta.attribution_url } as Ari
 }
 export async function calculateHri(values: ClimateInputs, signal?: AbortSignal): Promise<HriResult> {
   const { data } = await request('/hri', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values), signal })
