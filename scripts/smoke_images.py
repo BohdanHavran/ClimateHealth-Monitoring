@@ -26,4 +26,6 @@ anonymous = requests.post(url + "/api/v1/forecast", json=payload, verify=ca_file
 assert anonymous.status_code == 401, anonymous.status_code
 result, reason = MLClient(url, os.environ["ML_SERVICE_TOKEN"]).forecast(payload)
 assert reason is None and result["target_date"] == "2026-01-09", reason
-print("Backend to ML: 401 without a token, forecast over verified TLS with it")
+week, reason = MLClient(url, os.environ["ML_SERVICE_TOKEN"]).forecast_week(payload)
+assert reason is None and week["days"][0]["values"] == result["values"], reason
+print("Backend to ML: 401 without a token, next-day and week forecasts over verified TLS with it")

@@ -148,6 +148,22 @@ paths:
         '422': {description: Точка поза територією навчання моделі}
         '429': {$ref: '#/components/responses/RateLimited'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/forecast/week:
+    get:
+      summary: Нейромережевий прогноз погоди та HRI на сім діб
+      description: >-
+        Ті самі сім повних діб Open-Meteo, що й у /api/v1/forecast. Модель прогнозує сім діб,
+        починаючи із завтрашньої; для кожної HRI рахується 27 правилами, з власним 90% інтервалом.
+        Це не медичний прогноз (medical_prediction=false).
+      parameters:
+        - {in: query, name: lat, required: true, schema: {type: number, minimum: -90, maximum: 90}}
+        - {in: query, name: lon, required: true, schema: {type: number, minimum: -180, maximum: 180}}
+      responses:
+        '200': {description: 'data.history, model_version, days[7]: day, target_date, values, hri, hri_interval, test_mae'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '422': {description: Точка поза територією навчання моделі}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/predictions:
     post:
       summary: Flask → локальний автентифікований ML-сервіс

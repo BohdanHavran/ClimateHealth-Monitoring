@@ -18,6 +18,8 @@ HORIZON = 2  # days after the last complete day, i.e. "tomorrow"
 # Training area; coordinates outside it are refused rather than extrapolated.
 AREA = {"lat": (44.0, 52.5), "lon": (22.0, 40.5)}
 MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "weather_mlp_v3.npz"
+DAYS = 7  # days of the week forecast; day 1 is "tomorrow", HORIZON days after the last one
+WEEK_MODEL_PATH = MODEL_PATH.with_name("weather_mlp_week_v1.npz")
 
 
 def check_area(lat, lon):
@@ -120,3 +122,35 @@ class WeatherModel:
             "model_version": self.version,
             "test_mae": self.info["test_mae"],
         }
+
+
+class WeekModel(WeatherModel):
+    """Same 25 inputs; the outputs are the changes for each of DAYS days, one row per day."""
+
+    def __init__(self, path=WEEK_MODEL_PATH, next_day_path=MODEL_PATH):
+        super().__init__(path)
+        # Day 1 is the served next-day model, so "tomorrow" is the same in both forecasts.
+        self.next_day = WeatherModel(next_day_path)
+
+    def forecast(self, lat, lon, history):
+        tomorrow = self.next_day.forecast(lat, lon, history)  # validates the input too
+        first = date.fromisoformat(tomorrow["target_date"])
+        window = np.array([[row[name] for name in VARIABLES] for row in history], dtype=float)
+        change = predict_change(self.weights, feature_vector(window, first, lat, lon))
+        values = clip_physical(window[-1] + change.reshape(DAYS, len(VARIABLES)))
+        days = [
+            {
+                "day": day + 1,
+                "target_date": (first + timedelta(days=day)).isoformat(),
+                "model_version": self.version,
+                "values": {name: round(float(v), 2) for name, v in zip(VARIABLES, values[day])},
+                "test_mae": self.info["test_mae"][day],
+            }
+            for day in range(DAYS)
+        ]
+        days[0] |= {
+            "model_version": tomorrow["model_version"],
+            "values": tomorrow["values"],
+            "test_mae": days[0]["test_mae"] | tomorrow["test_mae"],
+        }
+        return {"model_version": self.version, "days": days}

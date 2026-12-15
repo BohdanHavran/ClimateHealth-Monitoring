@@ -1,6 +1,6 @@
 """Backend-to-ML boundary: health prediction stays unavailable, weather forecast is real."""
 
-from datetime import date
+from datetime import date, timedelta
 from functools import lru_cache
 from urllib.parse import urlsplit
 import os
@@ -14,6 +14,33 @@ from ml_contract import evaluate_unavailable_request
 from .validation import finite_number
 
 FORECAST_BOUNDS = {"avg_temp": (-100, 70), "humidity": (0, 100), "solar": (0, 1600)}
+METHODS = ("mlp", "persistence")  # test MAE sources of the next-day forecast
+# The Backend image has no ml_pipeline, so the week's shape is part of this contract.
+WEEK_DAYS, FIRST_OFFSET = 7, 2
+
+
+def checked_version(version):
+    if not isinstance(version, str) or not 0 < len(version) <= 64:
+        raise ValueError("version")
+    return version
+
+
+def forecast_fields(body, methods):
+    """Rebuild one forecast day from checked fields so unexpected remote data is not forwarded."""
+    return {
+        "target_date": date.fromisoformat(body["target_date"]).isoformat(),
+        "values": {
+            name: finite_number(body["values"][name], name, *bounds)
+            for name, bounds in FORECAST_BOUNDS.items()
+        },
+        "test_mae": {
+            method: {
+                name: finite_number(body["test_mae"][method][name], name, 0, 1600)
+                for name in FORECAST_BOUNDS
+            }
+            for method in methods
+        },
+    }
 
 
 @lru_cache(maxsize=4)
@@ -119,7 +146,31 @@ class MLClient:
 
     def forecast(self, payload):
         """Return (validated forecast, None) or (None, reason); never a substitute value."""
-        response, reason = self._post("/api/v1/forecast", payload)
+        return self._forecast(
+            "/api/v1/forecast", payload, lambda body: forecast_fields(body, METHODS)
+        )
+
+    def forecast_week(self, payload):
+        """The same for the seven days after the history; a missing or shifted day is refused."""
+
+        def days(body):
+            first = date.fromisoformat(payload["history"][-1]["date"]) + timedelta(FIRST_OFFSET)
+            rows = [
+                {
+                    "model_version": checked_version(row["model_version"]),
+                    **forecast_fields(row, (*METHODS, "climatology")),
+                }
+                for row in body["days"]
+            ]
+            expected = [(first + timedelta(i)).isoformat() for i in range(WEEK_DAYS)]
+            if [row["target_date"] for row in rows] != expected:
+                raise ValueError("days")
+            return {"days": [{"day": i + 1, **row} for i, row in enumerate(rows)]}
+
+        return self._forecast("/api/v1/forecast/week", payload, days)
+
+    def _forecast(self, path, payload, parse):
+        response, reason = self._post(path, payload)
         if reason:
             return None, reason
         if response.status_code == 422:
@@ -128,25 +179,7 @@ class MLClient:
             return None, "model_unavailable"
         try:
             body = response.json()
-            version = body["model_version"]
-            target = date.fromisoformat(body["target_date"]).isoformat()
-            if not isinstance(version, str) or not 0 < len(version) <= 64:
-                raise ValueError("version")
-            # Rebuild from checked fields so unexpected remote data is not forwarded.
-            return {
-                "model_version": version,
-                "target_date": target,
-                "values": {
-                    name: finite_number(body["values"][name], name, *bounds)
-                    for name, bounds in FORECAST_BOUNDS.items()
-                },
-                "test_mae": {
-                    method: {
-                        name: finite_number(body["test_mae"][method][name], name, 0, 1600)
-                        for name in FORECAST_BOUNDS
-                    }
-                    for method in ("mlp", "persistence")
-                },
-            }, None
+            version = checked_version(body["model_version"])
+            return {"model_version": version, **parse(body)}, None
         except (ValueError, KeyError, TypeError):
             return None, "model_contract_mismatch"

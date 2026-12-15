@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 from fastapi.testclient import TestClient
 
+import climat
 from climate_health.hri_interval import SEASONS, conformal_quantile, interval_for, season_of
 from climate_health.ml_client import MLClient
 from climate_health.open_meteo import OpenMeteoProvider
@@ -17,6 +18,7 @@ from ml_pipeline.weather_forecast import (
     MODEL_PATH,
     WINDOW,
     WeatherModel,
+    WeekModel,
     feature_vector,
     predict_change,
 )
@@ -113,6 +115,73 @@ class ForecastServiceTests(unittest.TestCase):
         response.json.return_value = dict(body, values={"avg_temp": 1})
         self.assertEqual(client.forecast(self.body), (None, "model_contract_mismatch"))
         self.assertEqual(MLClient().forecast(self.body), (None, "service_not_configured"))
+
+
+class WeekForecastTests(unittest.TestCase):
+    url = "/api/v1/forecast/week"
+
+    def setUp(self):
+        self.client = TestClient(app)
+        self.headers = {"Authorization": "Bearer synthetic-test-only"}
+        env = patch.dict(os.environ, {"ML_SERVICE_TOKEN": "synthetic-test-only"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.body = {"lat": 49.84, "lon": 24.03, "history": history()}
+
+    def test_seven_days_starting_at_the_next_day_forecast(self):
+        week = WeekModel().forecast(49.84, 24.03, history())
+        tomorrow = WeatherModel().forecast(49.84, 24.03, history())
+        dates = [day["target_date"] for day in week["days"]]
+        first = week["days"][0]
+        for key in ("target_date", "values", "model_version"):
+            self.assertEqual(first[key], tomorrow[key])
+        self.assertEqual(dates, [f"2026-01-{day:02d}" for day in range(9, 16)])
+        for day in week["days"]:
+            self.assertTrue(0 <= day["values"]["humidity"] <= 100)
+            self.assertGreaterEqual(day["values"]["solar"], 0)
+            self.assertTrue(-30 < day["values"]["avg_temp"] < 30)
+
+    def test_service_and_client_refuse_bad_input_and_shifted_days(self):
+        def post(body):
+            return self.client.post(self.url, json=body, headers=self.headers)
+
+        self.assertEqual(self.client.post(self.url, json=self.body).status_code, 401)
+        self.assertEqual(post(dict(self.body, lat=10)).status_code, 422)
+        body = post(self.body).json()
+        response = MagicMock(status_code=200)
+        response.json.return_value = body
+        client = MLClient(
+            "http://127.0.0.1:8001", "synthetic-test-only", MagicMock(return_value=response)
+        )
+        result, reason = client.forecast_week(self.body)
+        self.assertIsNone(reason)
+        self.assertEqual([day["day"] for day in result["days"]], list(range(1, 8)))
+        for days in (body["days"][:6], body["days"][1:] + body["days"][:1]):
+            response.json.return_value = dict(body, days=days)
+            self.assertEqual(client.forecast_week(self.body), (None, "model_contract_mismatch"))
+
+    def test_backend_adds_hri_and_interval_to_every_day(self):
+        def post(client, path, payload):
+            return self.client.post(path, json=payload, headers=self.headers), None
+
+        with (
+            patch.object(MLClient, "_post", post),
+            patch.object(OpenMeteoProvider, "daily_history", return_value=history()),
+        ):
+            backend = climat.app.test_client()
+            week = backend.get("/api/v1/forecast/week?lat=49.84&lon=24.03")
+            one = backend.get("/api/v1/forecast?lat=49.84&lon=24.03")
+            outside = backend.get("/api/v1/forecast/week?lat=10&lon=24.03")
+        self.assertEqual((week.status_code, one.status_code, outside.status_code), (200, 200, 422))
+        one, data = one.get_json()["data"], week.get_json()["data"]
+        self.assertIsNotNone(one["hri_interval"])
+        for key in ("target_date", "values", "hri", "hri_interval"):
+            self.assertEqual(data["days"][0][key], one[key])
+        self.assertEqual(len(data["days"]), 7)
+        for day in data["days"]:
+            self.assertTrue(0 <= day["hri"]["hri"] <= 1)
+            interval = day["hri_interval"]
+            self.assertTrue(interval["low"] <= day["hri"]["hri"] <= interval["high"])
 
 
 class IntervalTests(unittest.TestCase):

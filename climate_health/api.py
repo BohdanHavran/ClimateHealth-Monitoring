@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, current_app, jsonify, request
 from werkzeug.exceptions import HTTPException
 
-from .hri_interval import interval_for
+from .hri_interval import WEEK_CALIBRATION_PATH, interval_for
 from .ml_client import MLClient
 from .rate_limit import WindowLimiter
 from .repository import ClimateRepository, schema_report
@@ -157,8 +157,8 @@ def create_api(get_connection, weather_provider=None):
             cache_ttl_seconds=300,
         )
 
-    @api.get("/forecast")
-    def weather_forecast():
+    def model_forecast(method):
+        """(data, None) from Open-Meteo history and the ML service, or (None, failure)."""
         lat = finite_number(request.args.get("lat"), "lat", -90, 90)
         lon = finite_number(request.args.get("lon"), "lon", -180, 180)
         try:
@@ -166,28 +166,47 @@ def create_api(get_connection, weather_provider=None):
         except (ValueError, KeyError, TypeError, IndexError) as error:
             raise RuntimeError("Invalid weather source data") from error
         client = MLClient(os.getenv("ML_SERVICE_URL"), os.getenv("ML_SERVICE_TOKEN"))
-        result, reason = client.forecast({"lat": lat, "lon": lon, "history": history})
+        result, reason = getattr(client, method)({"lat": lat, "lon": lon, "history": history})
         if reason == "unsupported_input":
-            return failure(reason, "Модель навчена лише для території України", 422)
+            return None, failure(reason, "Модель навчена лише для території України", 422)
         if reason:
-            return failure(reason, "Прогнозна модель недоступна", 503)
-        hri = analyze_hri(result["values"])
+            return None, failure(reason, "Прогнозна модель недоступна", 503)
+        data = {**result, "lat": lat, "lon": lon, "history": history, "medical_prediction": False}
+        return data, None
+
+    def forecast_success(data):
         return success(
-            {
-                **result,
-                "lat": lat,
-                "lon": lon,
-                "history": history,
-                "hri": hri,
-                "hri_interval": interval_for(
-                    hri["hri"], result["target_date"], result["model_version"]
-                ),
-                "medical_prediction": False,
-            },
+            data,
             source="Open-Meteo",
             license="CC-BY-4.0",
             attribution_url="https://open-meteo.com/",
         )
+
+    def with_hri(row, model_version, **calibration):
+        hri = analyze_hri(row["values"])
+        interval = interval_for(hri["hri"], row["target_date"], model_version, **calibration)
+        return {**row, "hri": hri, "hri_interval": interval}
+
+    @api.get("/forecast")
+    def weather_forecast():
+        data, error = model_forecast("forecast")
+        return error or forecast_success(with_hri(data, data["model_version"]))
+
+    @api.get("/forecast/week")
+    def week_forecast():
+        data, error = model_forecast("forecast_week")
+        if error:
+            return error
+        # Day 1 comes from the next-day model, so it takes that model's calibration.
+        data["days"] = [
+            with_hri(
+                row,
+                row["model_version"],
+                **({} if row["day"] == 1 else {"path": WEEK_CALIBRATION_PATH, "day": row["day"]}),
+            )
+            for row in data["days"]
+        ]
+        return forecast_success(data)
 
     @api.post("/predictions")
     def prediction():

@@ -1,0 +1,58 @@
+{
+  "model_version": "weather-mlp-week-v1+d0eca45029a6",
+  "level": 0.9,
+  "calibration": "2023",
+  "quantiles": {
+    "1": {
+      "winter": 0.09024,
+      "spring": 0.25602,
+      "summer": 0.22411,
+      "autumn": 0.27826
+    },
+    "2": {
+      "winter": 0.08045,
+      "spring": 0.26437,
+      "summer": 0.23227,
+      "autumn": 0.29891
+    },
+    "3": {
+      "winter": 0.02965,
+      "spring": 0.27258,
+      "summer": 0.23149,
+      "autumn": 0.2933
+    },
+    "4": {
+      "winter": 0.01844,
+      "spring": 0.2692,
+      "summer": 0.23046,
+      "autumn": 0.28855
+    },
+    "5": {
+      "winter": 0.01889,
+      "spring": 0.27086,
+      "summer": 0.2226,
+      "autumn": 0.31201
+    },
+    "6": {
+      "winter": 0.01876,
+      "spring": 0.26437,
+      "summer": 0.22462,
+      "autumn": 0.31253
+    },
+    "7": {
+      "winter": 0.01883,
+      "spring": 0.26437,
+      "summer": 0.22519,
+      "autumn": 0.31327
+    }
+  },
+  "test_coverage": {
+    "1": 0.9001,
+    "2": 0.9035,
+    "3": 0.8956,
+    "4": 0.8901,
+    "5": 0.8931,
+    "6": 0.8907,
+    "7": 0.8888
+  }
+}

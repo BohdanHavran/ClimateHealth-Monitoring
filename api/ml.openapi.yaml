@@ -47,6 +47,31 @@ paths:
         '413': {description: Тіло понад 256 KiB.}
         '422': {description: Некоректна історія або точка поза територією навчання.}
         '503': {description: Файл моделі недоступний.}
+  /api/v1/forecast/week:
+    post:
+      operationId: forecastDailyWeatherWeek
+      summary: Прогноз добової погоди на сім діб моделлю weather-mlp-week-v1 (ансамбль 5 MLP) (не медичний)
+      description: Тіло запиту та коди помилок такі самі, як у /api/v1/forecast.
+      security:
+        - serviceBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lat, lon, history]
+              additionalProperties: false
+              properties:
+                lat: {type: number, minimum: 44.0, maximum: 52.5}
+                lon: {type: number, minimum: 22.0, maximum: 40.5}
+                history: {type: array, minItems: 7, maxItems: 7, items: {type: object}}
+      responses:
+        '200': {description: 'model_version, days[7]: day, target_date, values, test_mae'}
+        '401': {description: Автентифікація відсутня або не пройдена.}
+        '413': {description: Тіло понад 256 KiB.}
+        '422': {description: Некоректна історія або точка поза територією навчання.}
+        '503': {description: Файл моделі недоступний.}
   /api/v1/predict:
     post:
       operationId: predictAggregatedHealthOutcome

@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from ml_contract import ContractError, evaluate_unavailable_request
-from ml_pipeline.weather_forecast import WeatherModel
+from ml_pipeline.weather_forecast import WeatherModel, WeekModel
 
 app = FastAPI(title="Climate health ML boundary", version="0.3.0", docs_url=None, redoc_url=None)
 
@@ -40,6 +40,11 @@ def weather_model():
     return WeatherModel()
 
 
+@lru_cache(maxsize=1)
+def week_model():
+    return WeekModel()
+
+
 @app.get("/health/live")
 def live():
     # model_status describes the health-outcome model, which does not exist.
@@ -62,13 +67,22 @@ async def predict(request: Request):
 
 @app.post("/api/v1/forecast")
 async def forecast(request: Request):
+    return await run_forecast(request, weather_model)
+
+
+@app.post("/api/v1/forecast/week")
+async def forecast_week(request: Request):
+    return await run_forecast(request, week_model)
+
+
+async def run_forecast(request, load):
     payload, failure = await authorized_payload(request)
     if failure:
         return failure
     if not isinstance(payload, dict) or set(payload) != {"lat", "lon", "history"}:
         return error("invalid_features", 422)
     try:
-        model = weather_model()
+        model = load()
     except (OSError, ValueError, KeyError):
         return error("model_unavailable", 503)
     try:

@@ -1,0 +1,1015 @@
+{
+  "model_version": "weather-mlp-week-v1",
+  "created_at": "2026-12-15T00:03:11+00:00",
+  "medical_prediction": false,
+  "protocol": "1. Day h (1..7) is h + 1 days after the last of the 7 input days. An example is in train or\n   validation when its latest target is in that period, and in test when its earliest target is\n   after 2023, so no target crosses a period boundary.\n2. Selection: five seeds on 2015-2022, early stopping on 2023.\n3. Final: every seed is refit on 2015-2023 with its own epoch count and scored once on the test.\n4. Intervals: split conformal per day and season, 2023 residuals of the selection ensemble.\n\nDay 1 is served by the v3 next-day model; this ensemble's day 1 is reported for comparison only.",
+  "split_examples": {
+    "train": 29080,
+    "valid": 3590,
+    "test": 10720
+  },
+  "inputs": 25,
+  "outputs": 21,
+  "hidden_layers": [
+    64,
+    32
+  ],
+  "parameters_per_member": 4437,
+  "seeds": [
+    {
+      "seed": 11,
+      "epochs": 13,
+      "valid_mse": 0.5836411996851066
+    },
+    {
+      "seed": 23,
+      "epochs": 25,
+      "valid_mse": 0.5797322103891149
+    },
+    {
+      "seed": 37,
+      "epochs": 15,
+      "valid_mse": 0.5839807671200099
+    },
+    {
+      "seed": 51,
+      "epochs": 27,
+      "valid_mse": 0.5802742957190731
+    },
+    {
+      "seed": 71,
+      "epochs": 18,
+      "valid_mse": 0.5812383411251419
+    }
+  ],
+  "days": [
+    {
+      "day": 1,
+      "target_dates": [
+        "2024-01-01",
+        "2026-12-07"
+      ],
+      "weather": {
+        "mlp": {
+          "avg_temp": {
+            "mae": 2.374,
+            "rmse": 3.007
+          },
+          "humidity": {
+            "mae": 7.711,
+            "rmse": 9.809
+          },
+          "solar": {
+            "mae": 33.371,
+            "rmse": 42.95
+          }
+        },
+        "persistence": {
+          "avg_temp": {
+            "mae": 2.567,
+            "rmse": 3.352
+          },
+          "humidity": {
+            "mae": 8.748,
+            "rmse": 11.47
+          },
+          "solar": {
+            "mae": 38.254,
+            "rmse": 54.405
+          }
+        },
+        "climatology": {
+          "avg_temp": {
+            "mae": 3.083,
+            "rmse": 3.897
+          },
+          "humidity": {
+            "mae": 8.932,
+            "rmse": 11.321
+          },
+          "solar": {
+            "mae": 35.412,
+            "rmse": 44.916
+          }
+        }
+      },
+      "mae_difference": {
+        "mlp_minus_persistence": {
+          "avg_temp": {
+            "mae_difference": -0.193,
+            "ci95": [
+              -0.285,
+              -0.107
+            ]
+          },
+          "humidity": {
+            "mae_difference": -1.038,
+            "ci95": [
+              -1.245,
+              -0.829
+            ]
+          },
+          "solar": {
+            "mae_difference": -4.883,
+            "ci95": [
+              -6.221,
+              -3.595
+            ]
+          }
+        },
+        "mlp_minus_climatology": {
+          "avg_temp": {
+            "mae_difference": -0.709,
+            "ci95": [
+              -0.87,
+              -0.546
+            ]
+          },
+          "humidity": {
+            "mae_difference": -1.222,
+            "ci95": [
+              -1.574,
+              -0.874
+            ]
+          },
+          "solar": {
+            "mae_difference": -2.041,
+            "ci95": [
+              -2.832,
+              -1.284
+            ]
+          }
+        }
+      },
+      "hri": {
+        "mlp": {
+          "mae": 0.07788,
+          "rmse": 0.12651,
+          "level_accuracy": 0.8018
+        },
+        "persistence": {
+          "mae": 0.0793,
+          "rmse": 0.13113,
+          "level_accuracy": 0.802
+        },
+        "climatology": {
+          "mae": 0.08895,
+          "rmse": 0.14216,
+          "level_accuracy": 0.7697
+        }
+      },
+      "interval": {
+        "quantiles": {
+          "winter": 0.09024,
+          "spring": 0.25602,
+          "summer": 0.22411,
+          "autumn": 0.27826
+        },
+        "coverage": 0.9001,
+        "mean_width": 0.4076,
+        "coverage_by_season": {
+          "winter": 0.9032,
+          "spring": 0.8884,
+          "summer": 0.9232,
+          "autumn": 0.8857
+        }
+      }
+    },
+    {
+      "day": 2,
+      "target_dates": [
+        "2024-01-02",
+        "2026-12-08"
+      ],
+      "weather": {
+        "mlp": {
+          "avg_temp": {
+            "mae": 2.729,
+            "rmse": 3.417
+          },
+          "humidity": {
+            "mae": 8.219,
+            "rmse": 10.394
+          },
+          "solar": {
+            "mae": 34.489,
+            "rmse": 44.046
+          }
+        },
+        "persistence": {
+          "avg_temp": {
+            "mae": 3.067,
+            "rmse": 3.946
+          },
+          "humidity": {
+            "mae": 9.759,
+            "rmse": 12.688
+          },
+          "solar": {
+            "mae": 40.842,
+            "rmse": 57.464
+          }
+        },
+        "climatology": {
+          "avg_temp": {
+            "mae": 3.081,
+            "rmse": 3.896
+          },
+          "humidity": {
+            "mae": 8.932,
+            "rmse": 11.321
+          },
+          "solar": {
+            "mae": 35.411,
+            "rmse": 44.915
+          }
+        }
+      },
+      "mae_difference": {
+        "mlp_minus_persistence": {
+          "avg_temp": {
+            "mae_difference": -0.337,
+            "ci95": [
+              -0.466,
+              -0.217
+            ]
+          },
+          "humidity": {
+            "mae_difference": -1.539,
+            "ci95": [
+              -1.814,
+              -1.271
+            ]
+          },
+          "solar": {
+            "mae_difference": -6.353,
+            "ci95": [
+              -7.977,
+              -4.672
+            ]
+          }
+        },
+        "mlp_minus_climatology": {
+          "avg_temp": {
+            "mae_difference": -0.352,
+            "ci95": [
+              -0.477,
+              -0.221
+            ]
+          },
+          "humidity": {
+            "mae_difference": -0.712,
+            "ci95": [
+              -0.999,
+              -0.439
+            ]
+          },
+          "solar": {
+            "mae_difference": -0.922,
+            "ci95": [
+              -1.48,
+              -0.356
+            ]
+          }
+        }
+      },
+      "hri": {
+        "mlp": {
+          "mae": 0.08135,
+          "rmse": 0.13015,
+          "level_accuracy": 0.7939
+        },
+        "persistence": {
+          "mae": 0.08743,
+          "rmse": 0.14064,
+          "level_accuracy": 0.7811
+        },
+        "climatology": {
+          "mae": 0.08892,
+          "rmse": 0.14214,
+          "level_accuracy": 0.7698
+        }
+      },
+      "interval": {
+        "quantiles": {
+          "winter": 0.08045,
+          "spring": 0.26437,
+          "summer": 0.23227,
+          "autumn": 0.29891
+        },
+        "coverage": 0.9035,
+        "mean_width": 0.4187,
+        "coverage_by_season": {
+          "winter": 0.9016,
+          "spring": 0.8946,
+          "summer": 0.9264,
+          "autumn": 0.8908
+        }
+      }
+    },
+    {
+      "day": 3,
+      "target_dates": [
+        "2024-01-03",
+        "2026-12-09"
+      ],
+      "weather": {
+        "mlp": {
+          "avg_temp": {
+            "mae": 2.88,
+            "rmse": 3.61
+          },
+          "humidity": {
+            "mae": 8.445,
+            "rmse": 10.661
+          },
+          "solar": {
+            "mae": 34.973,
+            "rmse": 44.545
+          }
+        },
+        "persistence": {
+          "avg_temp": {
+            "mae": 3.349,
+            "rmse": 4.291
+          },
+          "humidity": {
+            "mae": 10.356,
+            "rmse": 13.364
+          },
+          "solar": {
+            "mae": 42.13,
+            "rmse": 59.2
+          }
+        },
+        "climatology": {
+          "avg_temp": {
+            "mae": 3.079,
+            "rmse": 3.894
+          },
+          "humidity": {
+            "mae": 8.932,
+            "rmse": 11.321
+          },
+          "solar": {
+            "mae": 35.411,
+            "rmse": 44.916
+          }
+        }
+      },
+      "mae_difference": {
+        "mlp_minus_persistence": {
+          "avg_temp": {
+            "mae_difference": -0.469,
+            "ci95": [
+              -0.611,
+              -0.334
+            ]
+          },
+          "humidity": {
+            "mae_difference": -1.911,
+            "ci95": [
+              -2.214,
+              -1.598
+            ]
+          },
+          "solar": {
+            "mae_difference": -7.157,
+            "ci95": [
+              -9.124,
+              -5.135
+            ]
+          }
+        },
+        "mlp_minus_climatology": {
+          "avg_temp": {
+            "mae_difference": -0.199,
+            "ci95": [
+              -0.315,
+              -0.087
+            ]
+          },
+          "humidity": {
+            "mae_difference": -0.487,
+            "ci95": [
+              -0.745,
+              -0.237
+            ]
+          },
+          "solar": {
+            "mae_difference": -0.438,
+            "ci95": [
+              -0.917,
+              0.054
+            ]
+          }
+        }
+      },
+      "hri": {
+        "mlp": {
+          "mae": 0.08324,
+          "rmse": 0.133,
+          "level_accuracy": 0.791
+        },
+        "persistence": {
+          "mae": 0.09299,
+          "rmse": 0.14719,
+          "level_accuracy": 0.7645
+        },
+        "climatology": {
+          "mae": 0.08888,
+          "rmse": 0.14212,
+          "level_accuracy": 0.7698
+        }
+      },
+      "interval": {
+        "quantiles": {
+          "winter": 0.02965,
+          "spring": 0.27258,
+          "summer": 0.23149,
+          "autumn": 0.2933
+        },
+        "coverage": 0.8956,
+        "mean_width": 0.3956,
+        "coverage_by_season": {
+          "winter": 0.8907,
+          "spring": 0.8978,
+          "summer": 0.9181,
+          "autumn": 0.8751
+        }
+      }
+    },
+    {
+      "day": 4,
+      "target_dates": [
+        "2024-01-04",
+        "2026-12-10"
+      ],
+      "weather": {
+        "mlp": {
+          "avg_temp": {
+            "mae": 2.966,
+            "rmse": 3.712
+          },
+          "humidity": {
+            "mae": 8.565,
+            "rmse": 10.809
+          },
+          "solar": {
+            "mae": 35.161,
+            "rmse": 44.703
+          }
+        },
+        "persistence": {
+          "avg_temp": {
+            "mae": 3.568,
+            "rmse": 4.539
+          },
+          "humidity": {
+            "mae": 10.888,
+            "rmse": 13.89
+          },
+          "solar": {
+            "mae": 43.58,
+            "rmse": 60.545
+          }
+        },
+        "climatology": {
+          "avg_temp": {
+            "mae": 3.078,
+            "rmse": 3.893
+          },
+          "humidity": {
+            "mae": 8.928,
+            "rmse": 11.317
+          },
+          "solar": {
+            "mae": 35.411,
+            "rmse": 44.917
+          }
+        }
+      },
+      "mae_difference": {
+        "mlp_minus_persistence": {
+          "avg_temp": {
+            "mae_difference": -0.602,
+            "ci95": [
+              -0.752,
+              -0.441
+            ]
+          },
+          "humidity": {
+            "mae_difference": -2.323,
+            "ci95": [
+              -2.665,
+              -1.964
+            ]
+          },
+          "solar": {
+            "mae_difference": -8.419,
+            "ci95": [
+              -10.44,
+              -6.43
+            ]
+          }
+        },
+        "mlp_minus_climatology": {
+          "avg_temp": {
+            "mae_difference": -0.112,
+            "ci95": [
+              -0.215,
+              -0.008
+            ]
+          },
+          "humidity": {
+            "mae_difference": -0.363,
+            "ci95": [
+              -0.592,
+              -0.133
+            ]
+          },
+          "solar": {
+            "mae_difference": -0.25,
+            "ci95": [
+              -0.684,
+              0.176
+            ]
+          }
+        }
+      },
+      "hri": {
+        "mlp": {
+          "mae": 0.0841,
+          "rmse": 0.13403,
+          "level_accuracy": 0.7883
+        },
+        "persistence": {
+          "mae": 0.09678,
+          "rmse": 0.15138,
+          "level_accuracy": 0.7557
+        },
+        "climatology": {
+          "mae": 0.08887,
+          "rmse": 0.14212,
+          "level_accuracy": 0.7698
+        }
+      },
+      "interval": {
+        "quantiles": {
+          "winter": 0.01844,
+          "spring": 0.2692,
+          "summer": 0.23046,
+          "autumn": 0.28855
+        },
+        "coverage": 0.8901,
+        "mean_width": 0.3866,
+        "coverage_by_season": {
+          "winter": 0.8789,
+          "spring": 0.8953,
+          "summer": 0.9145,
+          "autumn": 0.8703
+        }
+      }
+    },
+    {
+      "day": 5,
+      "target_dates": [
+        "2024-01-05",
+        "2026-12-11"
+      ],
+      "weather": {
+        "mlp": {
+          "avg_temp": {
+            "mae": 3.024,
+            "rmse": 3.784
+          },
+          "humidity": {
+            "mae": 8.665,
+            "rmse": 10.931
+          },
+          "solar": {
+            "mae": 35.377,
+            "rmse": 44.851
+          }
+        },
+        "persistence": {
+          "avg_temp": {
+            "mae": 3.742,
+            "rmse": 4.756
+          },
+          "humidity": {
+            "mae": 11.123,
+            "rmse": 14.215
+          },
+          "solar": {
+            "mae": 44.044,
+            "rmse": 61.371
+          }
+        },
+        "climatology": {
+          "avg_temp": {
+            "mae": 3.075,
+            "rmse": 3.89
+          },
+          "humidity": {
+            "mae": 8.925,
+            "rmse": 11.316
+          },
+          "solar": {
+            "mae": 35.415,
+            "rmse": 44.918
+          }
+        }
+      },
+      "mae_difference": {
+        "mlp_minus_persistence": {
+          "avg_temp": {
+            "mae_difference": -0.718,
+            "ci95": [
+              -0.886,
+              -0.546
+            ]
+          },
+          "humidity": {
+            "mae_difference": -2.458,
+            "ci95": [
+              -2.839,
+              -2.08
+            ]
+          },
+          "solar": {
+            "mae_difference": -8.667,
+            "ci95": [
+              -10.922,
+              -6.497
+            ]
+          }
+        },
+        "mlp_minus_climatology": {
+          "avg_temp": {
+            "mae_difference": -0.051,
+            "ci95": [
+              -0.15,
+              0.047
+            ]
+          },
+          "humidity": {
+            "mae_difference": -0.26,
+            "ci95": [
+              -0.463,
+              -0.052
+            ]
+          },
+          "solar": {
+            "mae_difference": -0.039,
+            "ci95": [
+              -0.439,
+              0.385
+            ]
+          }
+        }
+      },
+      "hri": {
+        "mlp": {
+          "mae": 0.08482,
+          "rmse": 0.13531,
+          "level_accuracy": 0.7845
+        },
+        "persistence": {
+          "mae": 0.099,
+          "rmse": 0.15405,
+          "level_accuracy": 0.7507
+        },
+        "climatology": {
+          "mae": 0.08882,
+          "rmse": 0.14208,
+          "level_accuracy": 0.7699
+        }
+      },
+      "interval": {
+        "quantiles": {
+          "winter": 0.01889,
+          "spring": 0.27086,
+          "summer": 0.2226,
+          "autumn": 0.31201
+        },
+        "coverage": 0.8931,
+        "mean_width": 0.3919,
+        "coverage_by_season": {
+          "winter": 0.8842,
+          "spring": 0.8909,
+          "summer": 0.9033,
+          "autumn": 0.893
+        }
+      }
+    },
+    {
+      "day": 6,
+      "target_dates": [
+        "2024-01-06",
+        "2026-12-12"
+      ],
+      "weather": {
+        "mlp": {
+          "avg_temp": {
+            "mae": 3.046,
+            "rmse": 3.821
+          },
+          "humidity": {
+            "mae": 8.709,
+            "rmse": 10.979
+          },
+          "solar": {
+            "mae": 35.373,
+            "rmse": 44.839
+          }
+        },
+        "persistence": {
+          "avg_temp": {
+            "mae": 3.869,
+            "rmse": 4.917
+          },
+          "humidity": {
+            "mae": 11.213,
+            "rmse": 14.35
+          },
+          "solar": {
+            "mae": 44.614,
+            "rmse": 61.745
+          }
+        },
+        "climatology": {
+          "avg_temp": {
+            "mae": 3.074,
+            "rmse": 3.889
+          },
+          "humidity": {
+            "mae": 8.926,
+            "rmse": 11.317
+          },
+          "solar": {
+            "mae": 35.414,
+            "rmse": 44.918
+          }
+        }
+      },
+      "mae_difference": {
+        "mlp_minus_persistence": {
+          "avg_temp": {
+            "mae_difference": -0.822,
+            "ci95": [
+              -1.016,
+              -0.619
+            ]
+          },
+          "humidity": {
+            "mae_difference": -2.504,
+            "ci95": [
+              -2.917,
+              -2.111
+            ]
+          },
+          "solar": {
+            "mae_difference": -9.241,
+            "ci95": [
+              -11.407,
+              -7.19
+            ]
+          }
+        },
+        "mlp_minus_climatology": {
+          "avg_temp": {
+            "mae_difference": -0.027,
+            "ci95": [
+              -0.127,
+              0.071
+            ]
+          },
+          "humidity": {
+            "mae_difference": -0.217,
+            "ci95": [
+              -0.413,
+              -0.021
+            ]
+          },
+          "solar": {
+            "mae_difference": -0.041,
+            "ci95": [
+              -0.462,
+              0.411
+            ]
+          }
+        }
+      },
+      "hri": {
+        "mlp": {
+          "mae": 0.08486,
+          "rmse": 0.13564,
+          "level_accuracy": 0.7863
+        },
+        "persistence": {
+          "mae": 0.1017,
+          "rmse": 0.15718,
+          "level_accuracy": 0.7427
+        },
+        "climatology": {
+          "mae": 0.0888,
+          "rmse": 0.14208,
+          "level_accuracy": 0.7699
+        }
+      },
+      "interval": {
+        "quantiles": {
+          "winter": 0.01876,
+          "spring": 0.26437,
+          "summer": 0.22462,
+          "autumn": 0.31253
+        },
+        "coverage": 0.8907,
+        "mean_width": 0.3898,
+        "coverage_by_season": {
+          "winter": 0.8838,
+          "spring": 0.8877,
+          "summer": 0.8996,
+          "autumn": 0.8908
+        }
+      }
+    },
+    {
+      "day": 7,
+      "target_dates": [
+        "2024-01-07",
+        "2026-12-13"
+      ],
+      "weather": {
+        "mlp": {
+          "avg_temp": {
+            "mae": 3.051,
+            "rmse": 3.837
+          },
+          "humidity": {
+            "mae": 8.752,
+            "rmse": 11.011
+          },
+          "solar": {
+            "mae": 35.353,
+            "rmse": 44.741
+          }
+        },
+        "persistence": {
+          "avg_temp": {
+            "mae": 3.994,
+            "rmse": 5.039
+          },
+          "humidity": {
+            "mae": 11.185,
+            "rmse": 14.287
+          },
+          "solar": {
+            "mae": 44.408,
+            "rmse": 61.288
+          }
+        },
+        "climatology": {
+          "avg_temp": {
+            "mae": 3.073,
+            "rmse": 3.889
+          },
+          "humidity": {
+            "mae": 8.925,
+            "rmse": 11.317
+          },
+          "solar": {
+            "mae": 35.415,
+            "rmse": 44.919
+          }
+        }
+      },
+      "mae_difference": {
+        "mlp_minus_persistence": {
+          "avg_temp": {
+            "mae_difference": -0.943,
+            "ci95": [
+              -1.162,
+              -0.719
+            ]
+          },
+          "humidity": {
+            "mae_difference": -2.433,
+            "ci95": [
+              -2.823,
+              -2.04
+            ]
+          },
+          "solar": {
+            "mae_difference": -9.055,
+            "ci95": [
+              -10.921,
+              -7.171
+            ]
+          }
+        },
+        "mlp_minus_climatology": {
+          "avg_temp": {
+            "mae_difference": -0.023,
+            "ci95": [
+              -0.125,
+              0.077
+            ]
+          },
+          "humidity": {
+            "mae_difference": -0.173,
+            "ci95": [
+              -0.366,
+              0.011
+            ]
+          },
+          "solar": {
+            "mae_difference": -0.062,
+            "ci95": [
+              -0.459,
+              0.352
+            ]
+          }
+        }
+      },
+      "hri": {
+        "mlp": {
+          "mae": 0.0845,
+          "rmse": 0.13561,
+          "level_accuracy": 0.7858
+        },
+        "persistence": {
+          "mae": 0.10361,
+          "rmse": 0.15904,
+          "level_accuracy": 0.7359
+        },
+        "climatology": {
+          "mae": 0.08876,
+          "rmse": 0.14205,
+          "level_accuracy": 0.77
+        }
+      },
+      "interval": {
+        "quantiles": {
+          "winter": 0.01883,
+          "spring": 0.26437,
+          "summer": 0.22519,
+          "autumn": 0.31327
+        },
+        "coverage": 0.8888,
+        "mean_width": 0.3901,
+        "coverage_by_season": {
+          "winter": 0.8834,
+          "spring": 0.8859,
+          "summer": 0.9022,
+          "autumn": 0.8832
+        }
+      }
+    }
+  ],
+  "day1_next_day_model_v3": {
+    "weather": {
+      "avg_temp": {
+        "mae": 2.375,
+        "rmse": 3.015
+      },
+      "humidity": {
+        "mae": 7.755,
+        "rmse": 9.836
+      },
+      "solar": {
+        "mae": 33.772,
+        "rmse": 43.386
+      }
+    },
+    "hri": {
+      "mae": 0.0774,
+      "rmse": 0.1258,
+      "level_accuracy": 0.8022
+    },
+    "week_minus_v3": {
+      "avg_temp": {
+        "mae_difference": -0.001,
+        "ci95": [
+          -0.015,
+          0.012
+        ]
+      },
+      "humidity": {
+        "mae_difference": -0.044,
+        "ci95": [
+          -0.09,
+          -0.001
+        ]
+      },
+      "solar": {
+        "mae_difference": -0.4,
+        "ci95": [
+          -0.668,
+          -0.122
+        ]
+      }
+    }
+  }
+}

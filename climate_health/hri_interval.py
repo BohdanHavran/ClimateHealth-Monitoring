@@ -13,6 +13,7 @@ import numpy as np
 
 SEASONS = ("winter", "spring", "summer", "autumn")
 CALIBRATION_PATH = Path(__file__).with_name("hri_interval_v3.json")
+WEEK_CALIBRATION_PATH = CALIBRATION_PATH.with_name("hri_interval_week_v1.json")
 
 
 def season_of(day):
@@ -28,14 +29,20 @@ def conformal_quantile(residuals, level):
     return float(ordered[rank - 1])
 
 
-def interval_for(value, target_date, model_version, path=CALIBRATION_PATH):
-    """Return the interval for a forecast, or None when no matching calibration exists."""
+def interval_for(value, target_date, model_version, path=CALIBRATION_PATH, day=None):
+    """Return the interval for a forecast, or None when no matching calibration exists.
+
+    `day` picks that forecast day's entry of the week calibration.
+    """
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if data["model_version"] != model_version:
             return None
-        half = float(data["quantiles"][season_of(date.fromisoformat(target_date))])
-        level, coverage = float(data["level"]), float(data["test_coverage"])
+        quantiles, coverage = data["quantiles"], data["test_coverage"]
+        if day is not None:
+            quantiles, coverage = quantiles[str(day)], coverage[str(day)]
+        half = float(quantiles[season_of(date.fromisoformat(target_date))])
+        level, coverage = float(data["level"]), float(coverage)
     except (OSError, ValueError, KeyError, TypeError):
         return None
     if not (math.isfinite(half) and 0 <= half <= 1 and 0 < level < 1 and 0 <= coverage <= 1):
